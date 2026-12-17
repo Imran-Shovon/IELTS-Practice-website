@@ -52,8 +52,18 @@ src/
   proxy.ts                   Redirects logged-out users to /login
 ```
 
-## Deploy (later)
+## Deployment
 
-1. Create a free database on [Turso](https://turso.tech) → copy URL + token.
-2. Import the project on Vercel and set `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `SESSION_SECRET`, `APP_TIMEZONE` (e.g. `Asia/Dhaka`).
-3. Run `npm run db:push` once with those env values to create the tables.
+Live at **https://ielts-practice-website.vercel.app** (Vercel project `ielts-practice-website`).
+
+- Every push to `main` on GitHub deploys to production automatically.
+- Database: Turso (`ielts-db`) from the Vercel Marketplace, which sets `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` on the project.
+- Other production env vars: `SESSION_SECRET`, `APP_TIMEZONE=Asia/Dhaka`, and optionally `ANTHROPIC_API_KEY`.
+
+After changing `src/db/schema.ts`, apply it to the production database:
+
+```bash
+vercel env pull .env.vercel-prod --environment production --yes
+DRIZZLE_ENV_FILE=.env.vercel-prod npx drizzle-kit push
+rm .env.vercel-prod
+```
