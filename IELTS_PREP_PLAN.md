@@ -23,6 +23,7 @@
 | **Speaking Practice** | Random Part 1 / 2 / 3 questions, 1-min prep + 2-min cue card timer, in-browser recording, transcript + AI feedback (fluency, vocabulary, grammar) |
 | **Vocabulary Flashcards** | Save words with meaning + example sentence, spaced repetition review (Anki-style) |
 | **Mistake Log** | Track repeated errors by question type (e.g. True/False/Not Given, map labelling, matching headings) |
+| **Mock Speaking Test** | An AI examiner asks Part 1–2–3 questions out loud, listens to your answers, then grades the whole transcript |
 
 ### Later (nice-to-have)
 - Weekly progress report
@@ -98,6 +99,7 @@ mistakes         id, user_id, date, skill, question_type, description, fixed (bo
 | 5 | Week 3 | Vocabulary flashcards (spaced repetition) | ✅ |
 | 6 | Week 4 | Speaking recorder + live transcript + AI feedback | ✅ |
 | 7 | Later | Mistake log with top problem areas | ✅ |
+| 8 | Extra | Mock speaking test with an AI examiner (voice in, voice out, full transcript graded) | ✅ |
 
 ---
 

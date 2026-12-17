@@ -60,12 +60,139 @@ async function evaluate<T extends z.ZodType>(
   }
 }
 
-// ---------- Writing ----------
-
 const Criterion = z.object({
   band: z.number().describe("Band 0–9 in steps of 0.5"),
   comment: z.string().describe("2–4 sentences: what earned this band and what holds it back"),
 });
+
+/** Short free-text generation (used for the mock-test examiner's next line). */
+async function generateText(system: string, userContent: string): Promise<string> {
+  try {
+    const response = await getClient().beta.messages.create({
+      model: MODEL,
+      max_tokens: 2000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      // Low effort keeps the pause between examiner turns short.
+      output_config: { effort: "low" },
+      system,
+      messages: [{ role: "user", content: userContent }],
+    });
+    if (response.stop_reason === "refusal") throw new AiError("The AI declined.");
+    const text = response.content
+      .map((b) => (b.type === "text" ? b.text : ""))
+      .join("")
+      .trim();
+    if (!text) throw new AiError("Empty AI response.");
+    return text;
+  } catch (err) {
+    if (err instanceof AiError) throw err;
+    if (err instanceof Anthropic.APIError) {
+      throw new AiError(`AI request failed (${err.status ?? "network"}).`);
+    }
+    throw err;
+  }
+}
+
+// ---------- Mock speaking test ----------
+
+const EXAMINER_SYSTEM = `You are Sarah, a certified IELTS Speaking examiner conducting a live, spoken mock test. Your words are read aloud by text-to-speech.
+
+Output ONLY the exact words you will say next — no labels, quotes, stage directions, markdown or emojis.
+
+Rules:
+- Ask exactly ONE question. Keep it short and natural (normally one sentence, at most two).
+- Behave like a real IELTS examiner: neutral and polite. Never give feedback, praise, corrections or opinions, and never answer your own question.
+- Follow the official format for the part you are told. Part 1: simple familiar questions about the candidate's life. Part 2 rounding-off: one brief, easy question linked to the long turn. Part 3: abstract, discussion questions about society and general issues linked to the Part 2 topic, asking for opinions, comparisons, reasons or predictions.
+- You may build on the candidate's previous answer (e.g. "Why do you think that is?") when natural, but do not repeat a question already asked.
+- Use British English.`;
+
+export function examinerQuestion(input: {
+  part: 1 | 2 | 3;
+  index: number;
+  p1Topic: string;
+  cueTopic: string;
+  transcript: string;
+}) {
+  const task =
+    input.part === 1
+      ? input.index <= 2
+        ? `Ask Part 1 question ${input.index} of 5. Questions 1–2 are about whether the candidate works or studies, or about where they live.`
+        : `Ask Part 1 question ${input.index} of 5. Questions 3–5 are about the topic "${input.p1Topic}".${input.index === 3 ? " Introduce the topic naturally, e.g. \"Let's talk about …\"." : ""}`
+      : input.part === 2
+        ? `The candidate has just finished their Part 2 long turn on "${input.cueTopic}". Ask ONE short rounding-off question related to it.`
+        : `Ask Part 3 question ${input.index} of 4: a general discussion question related to the Part 2 topic "${input.cueTopic}".`;
+
+  return generateText(
+    EXAMINER_SYSTEM,
+    `<conversation_so_far>
+${input.transcript}
+</conversation_so_far>
+
+${task}`,
+  );
+}
+
+export const MockFeedbackSchema = z.object({
+  overallBand: z
+    .number()
+    .describe("Estimated overall band from the three assessable criteria, 0–9 in steps of 0.5"),
+  criteria: z.object({
+    fluencyCoherence: Criterion.describe("Judged from the transcript: answer length, development, hesitation markers, linking"),
+    lexicalResource: Criterion,
+    grammaticalRange: Criterion.describe("Grammatical Range and Accuracy"),
+  }),
+  summary: z.string().describe("2–3 sentence verdict on the whole test, addressed to the student"),
+  partComments: z
+    .object({
+      part1: z.string().describe("2–3 sentences on Part 1 performance"),
+      part2: z.string().describe("2–3 sentences on the Part 2 long turn: length, coverage of the cue card points, organisation"),
+      part3: z.string().describe("2–3 sentences on Part 3: depth of ideas, reasons, examples"),
+    })
+    .describe("Short comments per part"),
+  strengths: z.array(z.string()).describe("2–4 specific strengths"),
+  improvements: z.array(z.string()).describe("3–5 specific, actionable tips, most important first"),
+  corrections: z
+    .array(
+      z.object({
+        original: z.string().describe("Exact phrase from the candidate's answers"),
+        corrected: z.string(),
+        explanation: z.string(),
+      }),
+    )
+    .describe("Up to 8 of the most important grammar / word-choice corrections"),
+  usefulPhrases: z
+    .array(z.string())
+    .describe("5–8 natural phrases, idioms or linkers the student could use in topics like these"),
+});
+export type MockFeedback = z.infer<typeof MockFeedbackSchema>;
+
+const MOCK_EVAL_SYSTEM = `You are an experienced IELTS Speaking examiner. You receive the full transcript of a mock Speaking test (Parts 1–3). The candidate's answers come from automatic speech-to-text, so they may lack punctuation and contain recognition errors — do not penalise obvious transcription artefacts.
+
+Rules:
+- Assess Fluency & Coherence, Lexical Resource and Grammatical Range & Accuracy using the official public IELTS Speaking band descriptors, across the whole test. Pronunciation cannot be judged from text: do not score it.
+- Consider answer length and development for each part (Part 1: extended but brief; Part 2: 1–2 minutes covering the points; Part 3: developed, reasoned answers).
+- Be calibrated and honest; do not inflate. Overall band = average of the three criteria, rounded to the nearest 0.5.
+- Quote corrections exactly from the candidate's words. Address the student as "you".`;
+
+export function evaluateMockTest(input: {
+  transcript: string;
+  speakingSeconds: number;
+  targetBand: number;
+}) {
+  return evaluate(
+    MockFeedbackSchema,
+    MOCK_EVAL_SYSTEM,
+    `Student's target band: ${input.targetBand}
+Total candidate speaking time: ${Math.round(input.speakingSeconds / 60)} minutes
+
+<transcript>
+${input.transcript}
+</transcript>`,
+  );
+}
+
+// ---------- Writing ----------
 
 export const WritingFeedbackSchema = z.object({
   overallBand: z.number().describe("Overall band for this task, 0–9 in steps of 0.5"),

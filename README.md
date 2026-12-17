@@ -29,6 +29,10 @@ Essays and speaking transcripts are then graded by Claude (`claude-opus-5-5`) ag
 
 Speaking uses the browser's built-in speech recognition for the live transcript (Chrome or Edge). Recordings stay in the browser and are not uploaded.
 
+### Mock speaking test (AI examiner)
+
+`/speaking/mock` runs a full Speaking test out loud: introduction, 5 Part 1 questions, a Part 2 cue card with 1 minute to prepare, a rounding-off question and 4 Part 3 questions. The examiner's lines are read with the browser's text-to-speech, and your answers are transcribed with speech recognition (or typed). The test structure is fixed in code (`src/lib/mock-test.ts`). Claude only writes the wording of each follow-up question, with low effort to keep pauses short. Without a key, questions come from the built-in bank. At the end the whole transcript is graded once (Fluency, Lexical Resource and Grammar; pronunciation is not assessed). A full test costs roughly 12 short calls plus one evaluation.
+
 ## Scripts
 
 | Script | What it does |

@@ -103,6 +103,29 @@ export const speakingEntries = sqliteTable("speaking_entries", {
   createdAt: createdAt(),
 });
 
+export type MockTurn = {
+  role: "examiner" | "candidate";
+  part: 0 | 1 | 2 | 3;
+  text: string;
+};
+
+export const mockTests = sqliteTable("mock_tests", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: userId(),
+  date: text("date").notNull(),
+  status: text("status", { enum: ["in_progress", "completed"] })
+    .notNull()
+    .default("in_progress"),
+  step: integer("step").notNull().default(0), // index into MOCK_STEPS
+  cueCard: text("cue_card").notNull(),
+  p1Topic: text("p1_topic").notNull(),
+  turns: text("turns", { mode: "json" }).$type<MockTurn[]>().notNull(),
+  speakingSeconds: integer("speaking_seconds").notNull().default(0),
+  aiBand: real("ai_band"),
+  aiFeedback: text("ai_feedback", { mode: "json" }),
+  createdAt: createdAt(),
+});
+
 export const vocabulary = sqliteTable(
   "vocabulary",
   {
