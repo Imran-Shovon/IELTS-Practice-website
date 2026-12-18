@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, desc, eq, like, or } from "drizzle-orm";
-import { Layers } from "lucide-react";
+import { Layers, BookOpen } from "lucide-react";
 import { db } from "@/db";
 import { vocabulary } from "@/db/schema";
 import { getCurrentUser } from "@/lib/dal";
 import { formatDate, todayISO } from "@/lib/dates";
 import { LEARNED_INTERVAL } from "@/lib/srs";
 import { deleteWord } from "@/app/actions/vocabulary";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, EmptyState, StatTile as Stat } from "@/components/page-header";
 import { DeleteButton } from "@/components/delete-button";
 import { SkillFilter } from "@/components/skill-filter";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import { WordForm } from "./word-form";
 
 export const metadata: Metadata = { title: "Vocabulary" };
@@ -63,7 +62,7 @@ export default async function VocabularyPage({ searchParams }: PageProps<"/vocab
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Words saved" value={all.length} />
-        <Stat label="Due today" value={due} highlight={due > 0} />
+        <Stat label="Due today" value={due} tone={due > 0 ? "bad" : "default"} hint={due > 0 ? "Ready to review" : "All caught up"} />
         <Stat label={`Learned (interval ≥ ${LEARNED_INTERVAL} days)`} value={learned} />
       </div>
 
@@ -95,9 +94,9 @@ export default async function VocabularyPage({ searchParams }: PageProps<"/vocab
       )}
 
       {words.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {all.length ? "No words match." : "No words yet. Add 15–20 useful words a day from your reading and listening."}
-        </p>
+        <EmptyState icon={<BookOpen />} title={all.length ? "No words match" : "Your word list is empty"}>
+          {all.length ? "Try a different search or topic." : "Add 15–20 useful words a day from your reading and listening."}
+        </EmptyState>
       ) : (
         <Card size="sm">
           <CardContent>
@@ -131,13 +130,3 @@ export default async function VocabularyPage({ searchParams }: PageProps<"/vocab
   );
 }
 
-function Stat({ label, value, highlight }: { label: string; value: number; highlight?: boolean }) {
-  return (
-    <Card size="sm">
-      <CardContent>
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className={cn("text-2xl font-semibold", highlight && "text-amber-600")}>{value}</p>
-      </CardContent>
-    </Card>
-  );
-}

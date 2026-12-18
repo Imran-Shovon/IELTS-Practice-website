@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
-import { Check, Undo2 } from "lucide-react";
+import { Check, Undo2, TriangleAlert } from "lucide-react";
 import { db } from "@/db";
 import { SKILLS, mistakes } from "@/db/schema";
 import { getCurrentUser } from "@/lib/dal";
 import { formatDate, todayISO } from "@/lib/dates";
 import { SKILL_LABELS } from "@/lib/skills";
 import { deleteMistake, toggleMistakeFixed } from "@/app/actions/mistakes";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, EmptyState } from "@/components/page-header";
 import { SkillChip } from "@/components/skill-chip";
 import { SkillFilter } from "@/components/skill-filter";
 import { DeleteButton } from "@/components/delete-button";
@@ -115,9 +115,9 @@ export default async function MistakesPage({ searchParams }: PageProps<"/mistake
       </div>
 
       {list.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {all.length ? "Nothing here." : "No mistakes logged yet. After each practice test, log the questions you got wrong."}
-        </p>
+        <EmptyState icon={<TriangleAlert />} title={all.length ? "Nothing in this view" : "No mistakes logged yet"}>
+          {all.length ? "Change the filter to see the rest." : "After each practice test, log the questions you got wrong. Patterns show up fast."}
+        </EmptyState>
       ) : (
         <Card size="sm">
           <CardContent>

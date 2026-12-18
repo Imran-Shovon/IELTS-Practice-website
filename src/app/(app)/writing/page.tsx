@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/lib/dal";
 import { formatDate } from "@/lib/dates";
 import { formatBand } from "@/lib/band";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, EmptyState, StatTile as Stat } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -51,9 +51,17 @@ export default async function WritingPage() {
       </div>
 
       {entries.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No essays yet. Aim for one Task 2 every day and a Task 1 every other day.
-        </p>
+        <EmptyState
+          icon={<PenLine />}
+          title="No essays yet"
+          action={
+            <Link href="/writing/new" className={buttonVariants()}>
+              Write your first essay
+            </Link>
+          }
+        >
+          Aim for one Task 2 every day and a Task 1 every other day.
+        </EmptyState>
       ) : (
         <Card size="sm">
           <CardContent>
@@ -90,13 +98,3 @@ export default async function WritingPage() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <Card size="sm">
-      <CardContent>
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="text-2xl font-semibold">{value}</p>
-      </CardContent>
-    </Card>
-  );
-}

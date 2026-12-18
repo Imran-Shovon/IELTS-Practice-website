@@ -1,3 +1,4 @@
+import { NotebookPen } from "lucide-react";
 import type { Metadata } from "next";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -6,7 +7,7 @@ import { getCurrentUser } from "@/lib/dal";
 import { addDays, formatDate, todayISO } from "@/lib/dates";
 import { SKILL_LABELS, formatMinutes } from "@/lib/skills";
 import { deleteStudySession } from "@/app/actions/study-log";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, EmptyState } from "@/components/page-header";
 import { SkillChip } from "@/components/skill-chip";
 import { SkillFilter } from "@/components/skill-filter";
 import { DeleteButton } from "@/components/delete-button";
@@ -114,9 +115,9 @@ export default async function StudyLogPage({ searchParams }: PageProps<"/log">) 
       </div>
 
       {days.size === 0 ? (
-        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {skill ? `No ${SKILL_LABELS[skill]} sessions yet.` : "No sessions yet — add your first one above."}
-        </p>
+        <EmptyState icon={<NotebookPen />} title={skill ? `No ${SKILL_LABELS[skill]} sessions yet` : "No study sessions yet"}>
+          {skill ? "Try another skill filter, or log a session above." : "Log your first session above — even 15 minutes counts toward your streak."}
+        </EmptyState>
       ) : (
         <div className="flex flex-col gap-4">
           {[...days].map(([date, list]) => (

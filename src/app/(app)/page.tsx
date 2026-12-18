@@ -1,37 +1,61 @@
 import Link from "next/link";
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
-import { BookOpen, CalendarClock, ClipboardCheck, Clock, Flame, Mic, NotebookPen, PenLine, Target } from "lucide-react";
+import { and, desc, eq, gte, lte, max, sql } from "drizzle-orm";
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardCheck,
+  Flame,
+  Headphones,
+  Mic,
+  NotebookPen,
+  PenLine,
+  BookOpenText,
+  Sparkles,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
 import { db } from "@/db";
-import { practiceTests, studySessions, vocabulary } from "@/db/schema";
+import { mistakes, mockTests, practiceTests, studySessions, vocabulary } from "@/db/schema";
 import { getCurrentUser } from "@/lib/dal";
-import { addDays, currentStreak, daysBetween, formatDate, todayISO } from "@/lib/dates";
+import { addDays, currentHour, currentStreak, daysBetween, formatDate, todayISO, weekdayShort } from "@/lib/dates";
 import { formatBand, overallBand } from "@/lib/band";
-import { PageHeader } from "@/components/page-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { SKILL_COLORS, SKILL_LABELS, formatMinutes } from "@/lib/skills";
+import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const TEST_SKILLS = ["listening", "reading", "writing", "speaking"] as const;
+type TestSkill = (typeof TEST_SKILLS)[number];
 
-export default async function DashboardPage() {
+const SKILL_ICON: Record<TestSkill, LucideIcon> = {
+  listening: Headphones,
+  reading: BookOpenText,
+  writing: PenLine,
+  speaking: Mic,
+};
+const SKILL_HOME: Record<TestSkill, string> = {
+  listening: "/tests",
+  reading: "/tests",
+  writing: "/writing",
+  speaking: "/speaking",
+};
+
+type Task = { icon: LucideIcon; color?: string; title: string; detail: string; href: string; cta: string };
+
+export default async function TodayPage() {
   const user = await getCurrentUser();
   const today = todayISO();
+  const weekStart = addDays(today, -6);
 
-  const [todayRow, studyDates, weekRow, latestTests, dueRow] = await Promise.all([
+  const [dayRows, studyDates, latestTests, dueRow, openMistakesRow, lastMockRow] = await Promise.all([
     db
-      .select({ minutes: sql<number>`coalesce(sum(${studySessions.minutes}), 0)` })
+      .select({ date: studySessions.date, minutes: sql<number>`sum(${studySessions.minutes})` })
       .from(studySessions)
-      .where(and(eq(studySessions.userId, user.id), eq(studySessions.date, today))),
-    db
-      .selectDistinct({ date: studySessions.date })
-      .from(studySessions)
-      .where(eq(studySessions.userId, user.id)),
-    db
-      .select({ minutes: sql<number>`coalesce(sum(${studySessions.minutes}), 0)` })
-      .from(studySessions)
-      .where(
-        and(eq(studySessions.userId, user.id), gte(studySessions.date, addDays(today, -6))),
-      ),
+      .where(and(eq(studySessions.userId, user.id), gte(studySessions.date, weekStart)))
+      .groupBy(studySessions.date),
+    db.selectDistinct({ date: studySessions.date }).from(studySessions).where(eq(studySessions.userId, user.id)),
     db
       .select({ skill: practiceTests.skill, band: practiceTests.band })
       .from(practiceTests)
@@ -41,161 +65,480 @@ export default async function DashboardPage() {
       .select({ n: sql<number>`count(*)` })
       .from(vocabulary)
       .where(and(eq(vocabulary.userId, user.id), lte(vocabulary.nextReviewAt, today))),
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(mistakes)
+      .where(and(eq(mistakes.userId, user.id), eq(mistakes.fixed, false))),
+    db
+      .select({ date: max(mockTests.date) })
+      .from(mockTests)
+      .where(and(eq(mockTests.userId, user.id), eq(mockTests.status, "completed"))),
   ]);
-  const dueWords = dueRow[0]?.n ?? 0;
 
-  const todayMinutes = todayRow[0]?.minutes ?? 0;
-  const weekMinutes = weekRow[0]?.minutes ?? 0;
+  const minutesByDay = new Map(dayRows.map((r) => [r.date, Number(r.minutes)]));
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(weekStart, i);
+    return { date, minutes: minutesByDay.get(date) ?? 0 };
+  });
+  const todayMinutes = minutesByDay.get(today) ?? 0;
+  const weekMinutes = week.reduce((a, d) => a + d.minutes, 0);
   const streak = currentStreak(studyDates.map((d) => d.date), today);
   const daysLeft = user.examDate ? daysBetween(today, user.examDate) : null;
-  const goalPct = Math.min(100, Math.round((todayMinutes / user.dailyGoalMinutes) * 100));
+  const dueWords = Number(dueRow[0]?.n ?? 0);
+  const openMistakes = Number(openMistakesRow[0]?.n ?? 0);
+  const lastMock = lastMockRow[0]?.date ?? null;
+  const goal = user.dailyGoalMinutes;
 
-  const latestBand = Object.fromEntries(
+  const latest = Object.fromEntries(
     TEST_SKILLS.map((s) => [s, latestTests.find((t) => t.skill === s)?.band ?? null]),
-  ) as Record<(typeof TEST_SKILLS)[number], number | null>;
-  const known = Object.values(latestBand).filter((b): b is number => b != null);
+  ) as Record<TestSkill, number | null>;
+  const known = TEST_SKILLS.map((s) => latest[s]).filter((b): b is number => b != null);
   const overall = known.length === 4 ? overallBand(known) : null;
 
+  const tasks = planToday({
+    hasExamDate: !!user.examDate,
+    dueWords,
+    latest,
+    target: user.targetBand,
+    lastMock,
+    today,
+    openMistakes,
+    minutesLeft: Math.max(0, goal - todayMinutes),
+  });
+
+  const hour = currentHour();
+  const greeting = hour < 5 ? "Burning the midnight oil" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const firstName = user.name.split(" ")[0];
+  const isNew = studyDates.length === 0 && latestTests.length === 0;
+
   return (
-    <>
-      <PageHeader
-        title={`Hi, ${user.name.split(" ")[0]}`}
-        description={`IELTS ${user.testType === "academic" ? "Academic" : "General Training"} · Target band ${formatBand(user.targetBand)}`}
-      />
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          icon={<CalendarClock />}
-          label="Exam countdown"
-          value={
-            daysLeft == null ? "Not set" : daysLeft >= 0 ? `${daysLeft} days` : "Exam passed"
-          }
-          hint={
-            user.examDate ? (
-              formatDate(user.examDate)
-            ) : (
-              <Link href="/settings" className="underline underline-offset-4">
-                Set your exam date
-              </Link>
-            )
-          }
-        />
-        <StatCard
-          icon={<Clock />}
-          label="Today"
-          value={`${todayMinutes} / ${user.dailyGoalMinutes} min`}
-          hint={<Progress value={goalPct} className="mt-1" />}
-        />
-        <StatCard
-          icon={<Flame />}
-          label="Study streak"
-          value={`${streak} ${streak === 1 ? "day" : "days"}`}
-          hint={`${Math.round(weekMinutes / 6) / 10} h in the last 7 days`}
-        />
-        <StatCard
-          icon={<Target />}
-          label="Estimated overall"
-          value={formatBand(overall)}
-          hint={
-            overall == null
-              ? "Log a test for all 4 skills"
-              : overall >= user.targetBand
-                ? "On target 🎯"
-                : `${(user.targetBand - overall).toFixed(1)} below target`
-          }
-        />
-      </div>
-
-      <div className="mt-6 flex flex-wrap gap-2">
-        <Link href="/log" className={buttonVariants({ variant: "outline" })}><NotebookPen />Log study</Link>
-        <Link href="/tests" className={buttonVariants({ variant: "outline" })}><ClipboardCheck />Log a test</Link>
-        <Link href="/writing/new" className={buttonVariants({ variant: "outline" })}><PenLine />Write an essay</Link>
-        <Link href="/speaking/new" className={buttonVariants({ variant: "outline" })}><Mic />Practise speaking</Link>
-        <Link href="/vocabulary/review" className={buttonVariants({ variant: dueWords ? "default" : "outline" })}>
-          <BookOpen />
-          {dueWords ? `Review ${dueWords} word${dueWords === 1 ? "" : "s"}` : "Vocabulary"}
-        </Link>
-      </div>
-
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle>Latest band per skill</CardTitle>
-          <CardDescription>From your most recent practice test in each skill.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-4">
-          {TEST_SKILLS.map((skill) => {
-            const band = latestBand[skill];
-            const pct = band == null ? 0 : (band / 9) * 100;
-            return (
-              <div key={skill} className="flex flex-col gap-1.5">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-sm capitalize">{skill}</span>
-                  <span
-                    className={
-                      band != null && band < user.targetBand
-                        ? "font-semibold text-destructive"
-                        : "font-semibold"
-                    }
-                  >
-                    {formatBand(band)}
-                  </span>
-                </div>
-                <Progress value={pct} />
+    <div className="flex flex-col gap-6">
+      {/* Hero */}
+      <section className="grid gap-5 lg:grid-cols-3">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[oklch(0.52_0.2_280)] to-[oklch(0.42_0.19_298)] p-6 text-white shadow-lg shadow-[oklch(0.52_0.2_280)]/20 dark:shadow-none md:p-8 lg:col-span-2">
+          <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-white/10 blur-2xl" />
+          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium opacity-80">{formatDate(today)}</p>
+              <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+                {greeting}, {firstName}
+              </h1>
+              <p className="max-w-md text-sm opacity-85 md:text-[0.95rem]">
+                {daysLeft == null
+                  ? "Set your exam date so your plan can count down to it."
+                  : daysLeft > 0
+                    ? `${daysLeft} days until your exam on ${formatDate(user.examDate!)}. ${todayMinutes >= goal ? "Today's goal is done — great work." : "Small, steady sessions add up."}`
+                    : daysLeft === 0
+                      ? "It's exam day. You've prepared for this — good luck!"
+                      : "Your exam date has passed. Update it in Settings if you're re-sitting."}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Link
+                  href="/log"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3.5 text-sm font-medium text-[oklch(0.35_0.15_282)] shadow-sm transition-colors hover:bg-white/90"
+                >
+                  <NotebookPen className="size-4" />
+                  Log study
+                </Link>
+                <Link
+                  href="/speaking/mock"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/15 px-3.5 text-sm font-medium ring-1 ring-white/25 transition-colors hover:bg-white/25"
+                >
+                  <Mic className="size-4" />
+                  Mock speaking test
+                </Link>
               </div>
-            );
-          })}
-        </CardContent>
-      </Card>
+            </div>
+            <GoalRing minutes={todayMinutes} goal={goal} />
+          </div>
+        </div>
 
-      {studyDates.length === 0 && (
-        <Card className="mt-6">
+        <Card className="justify-between">
           <CardHeader>
-            <CardTitle>Get started</CardTitle>
-            <CardDescription>Three steps to set up your preparation.</CardDescription>
+            <CardDescription>Estimated overall band</CardDescription>
+            <div className="flex items-baseline gap-2">
+              <span className="text-5xl font-semibold tracking-tight tabular-nums">{formatBand(overall)}</span>
+              <span className="text-sm text-muted-foreground">/ target {formatBand(user.targetBand)}</span>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <ul className="grid grid-cols-4 gap-2">
+              {TEST_SKILLS.map((sk) => (
+                <li key={sk} className="rounded-xl bg-muted/70 px-2 py-2 text-center">
+                  <span className="block text-[0.7rem] font-medium text-muted-foreground" title={SKILL_LABELS[sk]}>
+                    {SKILL_LABELS[sk][0]}
+                  </span>
+                  <span className={cn("block text-sm font-semibold tabular-nums", latest[sk] != null && latest[sk]! < user.targetBand && "text-destructive")}>
+                    {formatBand(latest[sk])}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <BandScale value={overall} target={user.targetBand} />
+            <p className="text-sm text-muted-foreground">
+              {overall == null
+                ? `Log a practice test in ${4 - known.length === 4 ? "all four skills" : `the remaining ${4 - known.length} skill${4 - known.length === 1 ? "" : "s"}`} to see your estimate.`
+                : overall >= user.targetBand
+                  ? "You're at your target. Keep it steady under exam conditions."
+                  : `${(user.targetBand - overall).toFixed(1)} to go. Focus on your weakest skill below.`}
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Quick stats */}
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4" aria-label="Key numbers">
+        <MiniStat icon={Flame} label="Streak" value={`${streak} day${streak === 1 ? "" : "s"}`} accent={streak > 0} />
+        <MiniStat icon={CalendarClock} label="Last 7 days" value={formatMinutes(weekMinutes)} />
+        <MiniStat icon={BookOpen} label="Words due" value={String(dueWords)} href={dueWords ? "/vocabulary/review" : "/vocabulary"} />
+        <MiniStat icon={TriangleAlert} label="Open mistakes" value={String(openMistakes)} href="/mistakes" />
+      </section>
+
+      <section className="grid gap-5 lg:grid-cols-3">
+        {/* Up next */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="size-4 text-primary" /> Up next
+            </CardTitle>
+            <CardDescription>Picked from your scores, reviews and today&apos;s goal.</CardDescription>
           </CardHeader>
           <CardContent>
-            <ol className="list-decimal space-y-2 pl-5 text-sm">
-              <li>
-                Set your exam date and daily goal in{" "}
-                <Link href="/settings" className="underline underline-offset-4">
-                  Settings
-                </Link>
-                .
-              </li>
-              <li>Take one full diagnostic mock test and log the scores.</li>
-              <li>Log every study session — even 15 minutes counts.</li>
+            {tasks.length === 0 ? (
+              <div className="flex items-center gap-3 rounded-xl bg-success/10 px-4 py-4 text-sm">
+                <CheckCircle2 className="size-5 text-success" />
+                You&apos;re all caught up for today. Rest well — consistency beats cramming.
+              </div>
+            ) : (
+              <ol className="flex flex-col gap-2">
+                {tasks.map((t, i) => (
+                  <li key={t.title}>
+                    <Link
+                      href={t.href}
+                      className={cn(
+                        "group flex items-center gap-4 rounded-xl border px-4 py-3 transition-all hover:border-primary/40 hover:bg-accent/40",
+                        i === 0 && "border-primary/30 bg-accent/40",
+                      )}
+                    >
+                      <span
+                        className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted"
+                        style={t.color ? { backgroundColor: `color-mix(in oklch, ${t.color} 16%, transparent)`, color: t.color } : undefined}
+                      >
+                        <t.icon className="size-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium">{t.title}</span>
+                        <span className="block text-xs text-muted-foreground">{t.detail}</span>
+                      </span>
+                      <span className="hidden items-center gap-1 text-sm font-medium text-primary sm:flex">
+                        {t.cta}
+                        <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                      <ArrowRight className="size-4 text-primary sm:hidden" />
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* This week */}
+        <Card>
+          <CardHeader>
+            <CardTitle>This week</CardTitle>
+            <CardDescription>
+              {formatMinutes(weekMinutes)} of {formatMinutes(goal * 7)} goal
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <WeekBars days={week} goal={goal} today={today} />
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Skills */}
+      <section aria-labelledby="skills-heading">
+        <div className="mb-3 flex items-end justify-between">
+          <h2 id="skills-heading" className="text-lg font-semibold tracking-tight">
+            Your skills
+          </h2>
+          <Link href="/progress" className="text-sm font-medium text-primary hover:underline">
+            See progress
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+          {TEST_SKILLS.map((s) => (
+            <SkillCard key={s} skill={s} band={latest[s]} target={user.targetBand} />
+          ))}
+        </div>
+      </section>
+
+      {isNew && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Set up in three steps</CardTitle>
+            <CardDescription>About five minutes, then the plan above adapts to you.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ol className="grid gap-3 md:grid-cols-3">
+              {[
+                { n: 1, title: "Set your exam date & goal", href: "/settings", cta: "Open settings" },
+                { n: 2, title: "Log a diagnostic test", href: "/tests", cta: "Log a test" },
+                { n: 3, title: "Log every session, even 15 min", href: "/log", cta: "Log study" },
+              ].map((s) => (
+                <li key={s.n} className="flex flex-col gap-3 rounded-xl bg-muted/60 p-4">
+                  <span className="grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                    {s.n}
+                  </span>
+                  <p className="text-sm font-medium">{s.title}</p>
+                  <Link href={s.href} className={buttonVariants({ variant: "outline", size: "sm", className: "w-fit" })}>
+                    {s.cta}
+                  </Link>
+                </li>
+              ))}
             </ol>
-            <Link href="/settings" className={buttonVariants({ className: "mt-4" })}>
-              Open settings
-            </Link>
           </CardContent>
         </Card>
       )}
-    </>
+    </div>
   );
 }
 
-function StatCard({
-  icon,
+/** Ranked suggestions for today, from what the data says needs attention most. */
+function planToday(d: {
+  hasExamDate: boolean;
+  dueWords: number;
+  latest: Record<TestSkill, number | null>;
+  target: number;
+  lastMock: string | null;
+  today: string;
+  openMistakes: number;
+  minutesLeft: number;
+}): Task[] {
+  const tasks: Task[] = [];
+  if (!d.hasExamDate) {
+    tasks.push({ icon: CalendarClock, title: "Set your exam date", detail: "Unlocks the countdown and pacing", href: "/settings", cta: "Set date" });
+  }
+  if (d.dueWords > 0) {
+    tasks.push({
+      icon: BookOpen,
+      color: SKILL_COLORS.vocabulary,
+      title: `Review ${d.dueWords} vocabulary word${d.dueWords === 1 ? "" : "s"}`,
+      detail: `About ${Math.max(2, Math.ceil(d.dueWords * 0.3))} min · keeps them in long-term memory`,
+      href: "/vocabulary/review",
+      cta: "Review",
+    });
+  }
+
+  const missing = TEST_SKILLS.find((s) => d.latest[s] == null);
+  const weakest = [...TEST_SKILLS]
+    .filter((s) => d.latest[s] != null && d.latest[s]! < d.target)
+    .sort((a, b) => d.latest[a]! - d.latest[b]!)[0];
+  const focus = missing ?? weakest;
+  if (focus) {
+    const band = d.latest[focus];
+    const why = band == null ? `No ${SKILL_LABELS[focus].toLowerCase()} score yet` : `Your weakest skill · ${band.toFixed(1)} → ${d.target.toFixed(1)}`;
+    const byskill: Record<TestSkill, Omit<Task, "detail" | "icon" | "color">> = {
+      listening: { title: "Do a Listening practice test", href: "/tests", cta: "Log score" },
+      reading: { title: "Do a Reading practice test", href: "/tests", cta: "Log score" },
+      writing: { title: "Write a Task 2 essay (40 min)", href: "/writing/new", cta: "Start" },
+      speaking: { title: "Take a mock speaking test", href: "/speaking/mock", cta: "Start" },
+    };
+    tasks.push({ ...byskill[focus], icon: SKILL_ICON[focus], color: SKILL_COLORS[focus], detail: why });
+  }
+
+  const mockStale = !d.lastMock || daysBetween(d.lastMock, d.today) >= 7;
+  if (mockStale && focus !== "speaking") {
+    tasks.push({
+      icon: Mic,
+      color: SKILL_COLORS.speaking,
+      title: "Take a full mock speaking test",
+      detail: d.lastMock ? `Last one ${daysBetween(d.lastMock, d.today)} days ago · ~15 min` : "~15 min with the AI examiner",
+      href: "/speaking/mock",
+      cta: "Start",
+    });
+  }
+  if (d.openMistakes > 0) {
+    tasks.push({
+      icon: TriangleAlert,
+      title: `Revisit ${d.openMistakes} open mistake${d.openMistakes === 1 ? "" : "s"}`,
+      detail: "Fixing patterns is the fastest band gain",
+      href: "/mistakes",
+      cta: "Open",
+    });
+  }
+  if (d.minutesLeft > 0) {
+    tasks.push({
+      icon: ClipboardCheck,
+      title: "Log today's study",
+      detail: `${formatMinutes(d.minutesLeft)} left to reach today's goal`,
+      href: "/log",
+      cta: "Log",
+    });
+  }
+  return tasks.slice(0, 4);
+}
+
+function GoalRing({ minutes, goal }: { minutes: number; goal: number }) {
+  const pct = Math.min(1, goal ? minutes / goal : 0);
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="relative grid size-36 shrink-0 place-items-center self-center" role="img" aria-label={`${minutes} of ${goal} minutes studied today`}>
+      <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90">
+        <circle cx="60" cy="60" r={r} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="10" />
+        <circle
+          cx="60"
+          cy="60"
+          r={r}
+          fill="none"
+          stroke="white"
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - pct)}
+        />
+      </svg>
+      <div className="text-center leading-tight">
+        <p className="text-2xl font-semibold tabular-nums">{minutes}</p>
+        <p className="text-xs opacity-80">of {goal} min</p>
+        <p className="mt-0.5 text-[0.7rem] font-medium opacity-80">today</p>
+      </div>
+    </div>
+  );
+}
+
+/** 0–9 scale with a marker for the current band and a tick for the target. */
+function BandScale({ value, target }: { value: number | null; target: number }) {
+  return (
+    <div className="relative h-2.5 rounded-full bg-muted">
+      {value != null && (
+        <div
+          className={cn("absolute inset-y-0 left-0 rounded-full", value >= target ? "bg-success" : "bg-primary")}
+          style={{ width: `${(value / 9) * 100}%` }}
+        />
+      )}
+      <div
+        className="absolute -top-1 -bottom-1 w-0.5 rounded-full bg-foreground"
+        style={{ left: `calc(${(target / 9) * 100}% - 1px)` }}
+        title={`Target ${target.toFixed(1)}`}
+      />
+    </div>
+  );
+}
+
+function MiniStat({
+  icon: Icon,
   label,
   value,
-  hint,
+  href,
+  accent,
 }: {
-  icon: React.ReactNode;
+  icon: LucideIcon;
   label: string;
   value: string;
-  hint?: React.ReactNode;
+  href?: string;
+  accent?: boolean;
 }) {
+  const body = (
+    <>
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground", accent && "bg-warning/15 text-warning")}>
+        <Icon className="size-[1.1rem]" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-xs text-muted-foreground">{label}</span>
+        <span className="block truncate text-lg font-semibold tracking-tight tabular-nums">{value}</span>
+      </span>
+    </>
+  );
+  const cls = "flex items-center gap-3 rounded-2xl border bg-card p-3.5 shadow-xs md:p-4";
+  return href ? (
+    <Link href={href} className={cn(cls, "transition-colors hover:border-primary/40")}>
+      {body}
+    </Link>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
+}
+
+function WeekBars({ days, goal, today }: { days: { date: string; minutes: number }[]; goal: number; today: string }) {
+  const top = Math.max(goal, ...days.map((d) => d.minutes)) || 1;
   return (
-    <Card size="sm">
-      <CardContent className="flex flex-col gap-1">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground [&_svg]:size-3.5">
-          {icon}
-          {label}
-        </div>
-        <p className="text-xl font-semibold">{value}</p>
-        {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-2">
+      <div className="relative flex h-36 items-end gap-2">
+        <div
+          aria-hidden
+          className="absolute inset-x-0 border-t border-dashed border-muted-foreground/40"
+          style={{ bottom: `${(goal / top) * 100}%` }}
+        />
+        {days.map((d) => (
+          <div key={d.date} className="group relative flex h-full flex-1 items-end" title={`${weekdayShort(d.date)}: ${d.minutes} min`}>
+            <div
+              className={cn(
+                "w-full rounded-md transition-colors",
+                d.minutes >= goal ? "bg-primary" : d.minutes > 0 ? "bg-primary/45 dark:bg-primary/65" : "bg-muted",
+              )}
+              style={{ height: d.minutes ? `${Math.max(6, (d.minutes / top) * 100)}%` : "6px" }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        {days.map((d) => (
+          <span
+            key={d.date}
+            className={cn("flex-1 text-center text-[0.7rem] text-muted-foreground", d.date === today && "font-semibold text-foreground")}
+          >
+            {weekdayShort(d.date).slice(0, 2)}
+          </span>
+        ))}
+      </div>
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="inline-block w-4 border-t border-dashed border-muted-foreground/60" /> daily goal
+      </p>
+    </div>
+  );
+}
+
+function SkillCard({ skill, band, target }: { skill: TestSkill; band: number | null; target: number }) {
+  const Icon = SKILL_ICON[skill];
+  const gap = band == null ? null : band - target;
+  return (
+    <Link
+      href={SKILL_HOME[skill]}
+      className="group flex flex-col gap-3 rounded-2xl border bg-card p-3.5 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md md:gap-4 md:p-4"
+    >
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-2.5 text-sm font-medium">
+          <span
+            className="grid size-8 place-items-center rounded-lg"
+            style={{ backgroundColor: `color-mix(in oklch, ${SKILL_COLORS[skill]} 16%, transparent)`, color: SKILL_COLORS[skill] }}
+          >
+            <Icon className="size-4" />
+          </span>
+          <span className="hidden sm:inline">{SKILL_LABELS[skill]}</span>
+          <span className="sm:hidden">{SKILL_LABELS[skill].slice(0, 5)}</span>
+        </span>
+        {gap != null && (
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
+              gap >= 0 ? "bg-success/12 text-success" : "bg-destructive/10 text-destructive",
+            )}
+          >
+            {gap >= 0 ? "On target" : `${gap.toFixed(1)}`}
+          </span>
+        )}
+      </div>
+      <div className="flex items-baseline gap-1.5">
+        <span className="text-3xl font-semibold tracking-tight tabular-nums">{formatBand(band)}</span>
+        <span className="hidden text-xs text-muted-foreground sm:inline">{band == null ? "no score yet" : "latest band"}</span>
+      </div>
+      <BandScale value={band} target={target} />
+      <span className="flex items-center gap-1 text-xs font-medium text-primary opacity-80 group-hover:opacity-100">
+        {band == null ? "Add a score" : "Practise"} <ArrowRight className="size-3.5" />
+      </span>
+    </Link>
   );
 }

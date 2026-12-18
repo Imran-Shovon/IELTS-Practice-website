@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
-import { ArrowLeft, PenLine } from "lucide-react";
+import { PenLine } from "lucide-react";
 import { db } from "@/db";
 import { writingEntries } from "@/db/schema";
 import { getCurrentUser } from "@/lib/dal";
@@ -32,10 +32,8 @@ export default async function WritingEntryPage({ params }: PageProps<"/writing/[
 
   return (
     <>
-      <Link href="/writing" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> All essays
-      </Link>
       <PageHeader
+        back={{ href: "/writing", label: "All essays" }}
         title={entry.taskType === "task1" ? "Writing Task 1" : "Writing Task 2"}
         description={`${formatDate(entry.date)} · ${entry.wordCount} words${entry.timeTakenSeconds ? ` · ${Math.round(entry.timeTakenSeconds / 60)} min` : ""}`}
       >

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
-import { ArrowLeft, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { db } from "@/db";
 import { mockTests, type MockTurn } from "@/db/schema";
 import { getCurrentUser } from "@/lib/dal";
@@ -44,10 +44,8 @@ export default async function MockResultPage({ params }: PageProps<"/speaking/mo
 
   return (
     <>
-      <Link href="/speaking" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Speaking
-      </Link>
       <PageHeader
+        back={{ href: "/speaking", label: "Speaking" }}
         title="Mock speaking test"
         description={`${formatDate(test.date)} · ${formatClock(test.speakingSeconds)} of your speaking${finished ? "" : " · unfinished"}`}
       >

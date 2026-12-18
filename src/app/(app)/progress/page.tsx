@@ -1,3 +1,4 @@
+import { ChartLine } from "lucide-react";
 import type { Metadata } from "next";
 import { and, asc, eq, gte } from "drizzle-orm";
 import { db } from "@/db";
@@ -7,7 +8,7 @@ import { addDays, daysBetween, formatDate, todayISO } from "@/lib/dates";
 import { formatBand } from "@/lib/band";
 import { SKILL_COLORS, SKILL_LABELS, formatMinutes } from "@/lib/skills";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, EmptyState, StatTile as Stat } from "@/components/page-header";
 import { SkillChip } from "@/components/skill-chip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BandTrendChart, WeeklyMinutesChart, type BandPoint, type WeekPoint } from "./charts";
@@ -308,18 +309,7 @@ function Heatmap({ firstWeek, today, minutes }: { firstWeek: string; today: stri
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <Card size="sm">
-      <CardContent className="flex flex-col gap-0.5">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="text-xl font-semibold">{value}</p>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      </CardContent>
-    </Card>
-  );
-}
 
 function Empty({ text }: { text: string }) {
-  return <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">{text}</p>;
+  return <EmptyState icon={<ChartLine />} title="Not enough data yet">{text}</EmptyState>;
 }

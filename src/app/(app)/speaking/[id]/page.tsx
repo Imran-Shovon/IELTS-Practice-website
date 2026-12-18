@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
-import { ArrowLeft, Mic } from "lucide-react";
+import { Mic } from "lucide-react";
 import { db } from "@/db";
 import { speakingEntries } from "@/db/schema";
 import { getCurrentUser } from "@/lib/dal";
@@ -30,10 +30,8 @@ export default async function SpeakingEntryPage({ params }: PageProps<"/speaking
 
   return (
     <>
-      <Link href="/speaking" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> All answers
-      </Link>
       <PageHeader
+        back={{ href: "/speaking", label: "All answers" }}
         title={`Speaking Part ${entry.part}`}
         description={`${formatDate(entry.date)}${entry.durationSeconds ? ` · ${formatClock(entry.durationSeconds)} speaking` : ""}`}
       >

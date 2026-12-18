@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/lib/dal";
 import { formatClock, formatDate } from "@/lib/dates";
 import { formatBand } from "@/lib/band";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, EmptyState, StatTile as Stat } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -101,9 +101,9 @@ export default async function SpeakingPage() {
       )}
 
       {entries.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No answers yet. Do 5–10 minutes of speaking practice every day — it adds up fast.
-        </p>
+        <EmptyState icon={<Mic />} title="No single answers yet">
+          Do 5–10 minutes of speaking practice every day — it adds up fast.
+        </EmptyState>
       ) : (
         <Card size="sm">
           <CardContent>
@@ -137,13 +137,3 @@ export default async function SpeakingPage() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <Card size="sm">
-      <CardContent>
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="text-2xl font-semibold">{value}</p>
-      </CardContent>
-    </Card>
-  );
-}

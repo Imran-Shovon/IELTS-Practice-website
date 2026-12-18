@@ -421,7 +421,7 @@ export function MockTest({ aiOn }: { aiOn: boolean }) {
                   autoFocus
                   rows={4}
                   placeholder="Type your answer as you would say it… (Ctrl+Enter to send)"
-                  className="w-full rounded-xl border border-input bg-transparent p-3 text-sm leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="w-full rounded-xl border border-input bg-card p-3 text-sm leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                   value={typed}
                   onChange={(e) => {
                     setTyped(e.target.value);

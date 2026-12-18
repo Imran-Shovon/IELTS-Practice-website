@@ -120,7 +120,7 @@ export function WritingPractice({ aiOn }: { aiOn: boolean }) {
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="Paste the question from your book (for Task 1, describe the chart's data in words)…"
               rows={5}
-              className="w-full rounded-lg border border-input bg-transparent p-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="w-full rounded-lg border border-input bg-card p-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
           ) : (
             <>
@@ -174,7 +174,7 @@ export function WritingPractice({ aiOn }: { aiOn: boolean }) {
         rows={18}
         spellCheck={false}
         placeholder="Start writing — the timer starts automatically. Spell-check is off, like the real exam."
-        className="w-full rounded-xl border border-input bg-transparent p-4 text-base leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="w-full rounded-xl border border-input bg-card p-4 text-base leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
       />
       <FieldError errors={state?.fieldErrors?.essay} />
       <FormError message={state?.error} />

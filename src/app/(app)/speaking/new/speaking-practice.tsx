@@ -249,7 +249,7 @@ export function SpeakingPractice({ aiOn }: { aiOn: boolean }) {
           onChange={(e) => setTranscript(e.target.value)}
           rows={8}
           placeholder="Your words appear here as you speak. Fix any obvious recognition errors before submitting."
-          className="w-full rounded-xl border border-input bg-transparent p-4 text-base leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="w-full rounded-xl border border-input bg-card p-4 text-base leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
         {interim && <p className="text-sm text-muted-foreground italic">{interim}</p>}
         <FieldError errors={state?.fieldErrors?.transcript} />

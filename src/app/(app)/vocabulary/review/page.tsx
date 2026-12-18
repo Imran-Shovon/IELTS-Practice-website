@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { and, asc, eq, lte } from "drizzle-orm";
-import { ArrowLeft } from "lucide-react";
 import { db } from "@/db";
 import { vocabulary } from "@/db/schema";
 import { getCurrentUser } from "@/lib/dal";
@@ -30,10 +28,8 @@ export default async function ReviewPage() {
 
   return (
     <>
-      <Link href="/vocabulary" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Vocabulary
-      </Link>
-      <PageHeader title="Review" description="Be honest with your grades — that's what makes spaced repetition work." />
+      <PageHeader
+        back={{ href: "/vocabulary", label: "Vocabulary" }} title="Review" description="Be honest with your grades — that's what makes spaced repetition work." />
       <ReviewSession cards={cards} />
     </>
   );

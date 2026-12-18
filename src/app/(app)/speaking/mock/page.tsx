@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowLeft } from "lucide-react";
 import { aiEnabled } from "@/lib/ai";
 import { PageHeader } from "@/components/page-header";
 import { ClientOnly } from "@/components/client-only";
@@ -13,10 +11,8 @@ export default async function MockTestPage() {
   await connection();
   return (
     <>
-      <Link href="/speaking" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Speaking
-      </Link>
       <PageHeader
+        back={{ href: "/speaking", label: "Speaking" }}
         title="Mock speaking test"
         description="A full Part 1–2–3 test with an AI examiner who talks to you."
       />

@@ -1,3 +1,4 @@
+import { ClipboardCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -7,7 +8,7 @@ import { formatDate, todayISO } from "@/lib/dates";
 import { conversionTable, formatBand, overallBand } from "@/lib/band";
 import { SKILL_LABELS } from "@/lib/skills";
 import { deletePracticeTest } from "@/app/actions/tests";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, EmptyState } from "@/components/page-header";
 import { SkillChip } from "@/components/skill-chip";
 import { SkillFilter } from "@/components/skill-filter";
 import { DeleteButton } from "@/components/delete-button";
@@ -104,9 +105,9 @@ export default async function TestsPage({ searchParams }: PageProps<"/tests">) {
       </div>
 
       {tests.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {skill ? `No ${SKILL_LABELS[skill]} tests yet.` : "No tests yet — start with a full diagnostic mock test."}
-        </p>
+        <EmptyState icon={<ClipboardCheck />} title={skill ? `No ${SKILL_LABELS[skill]} tests yet` : "No practice tests yet"}>
+          {skill ? "Log one above to see your band here." : "Start with a full diagnostic test so you know where you stand."}
+        </EmptyState>
       ) : (
         <Card size="sm">
           <CardContent className="overflow-x-auto">

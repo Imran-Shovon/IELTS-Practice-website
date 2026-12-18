@@ -51,3 +51,15 @@ export function formatClock(totalSeconds: number) {
   const s = Math.abs(totalSeconds);
   return `${sign}${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/** Hour of day (0–23) in the app timezone. */
+export function currentHour(now = new Date()) {
+  return Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(now),
+  );
+}
+
+/** "Mon", "Tue"… for a YYYY-MM-DD date. */
+export function weekdayShort(iso: string) {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short" });
+}
