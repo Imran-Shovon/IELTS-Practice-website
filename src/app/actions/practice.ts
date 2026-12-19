@@ -163,3 +163,79 @@ export async function saveAttemptMistake(attemptId: number, index: number) {
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+/** Opens the next built-in drill of this skill that the user has not tried yet. */
+export async function startNextDrill(skill: "reading" | "listening") {
+  const user = await getCurrentUser();
+  if (skill !== "reading" && skill !== "listening") return;
+  const { eq, and } = await import("drizzle-orm");
+  const { DRILL_BANK } = await import("@/lib/drills");
+  const tried = await db
+    .select({ key: exerciseAttempts.exerciseKey, id: exerciseAttempts.id })
+    .from(exerciseAttempts)
+    .where(and(eq(exerciseAttempts.userId, user.id), eq(exerciseAttempts.skill, skill)));
+  const lastTry = new Map<string, number>();
+  for (const t of tried) lastTry.set(t.key, Math.max(lastTry.get(t.key) ?? 0, t.id));
+  const pool = DRILL_BANK.filter((e) => e.skill === skill);
+  // First untried drill; when all are done, the one tried longest ago.
+  const next =
+    pool.find((e) => !lastTry.has(e.key)) ??
+    [...pool].sort((a, b) => (lastTry.get(a.key) ?? 0) - (lastTry.get(b.key) ?? 0))[0];
+  redirect(`/practice/${next.key}`);
+}
+
+export type GenerateState = { error?: string } | undefined;
+
+/** Writes a brand-new drill on a fresh topic with the user's AI key and opens it. */
+export async function generateDrill(_state: GenerateState, formData: FormData): Promise<GenerateState> {
+  const user = await getCurrentUser();
+  const skill = formData.get("skill");
+  if (skill !== "reading" && skill !== "listening") return { error: "Pick Reading or Listening." };
+  const { getAiConfig } = await import("@/lib/ai-config");
+  const { generateExercise, AiError } = await import("@/lib/ai");
+  const { DRILL_BANK } = await import("@/lib/drills");
+  const { eq } = await import("drizzle-orm");
+  const cfg = await getAiConfig(user.id);
+  if (!cfg) return { error: "AI is off. Add a free Google Gemini key in Settings to generate new sets." };
+
+  const mine = await db
+    .select({ title: exercises.title })
+    .from(exercises)
+    .where(eq(exercises.userId, user.id));
+  const avoid = [...mine.map((m) => m.title), ...DRILL_BANK.map((e) => e.title)].map((t) =>
+    t.replace(/^(AI )?(Reading|Listening):\s*/i, ""),
+  );
+
+  let drill;
+  try {
+    drill = await generateExercise(cfg, { skill, testType: user.testType, avoid });
+  } catch (err) {
+    return { error: err instanceof AiError ? err.message : "Couldn't generate a set. Try again." };
+  }
+  const questions = drill.questions
+    .map((q) => ({ ...q, answers: q.answers.map((a) => a.trim().toLowerCase()).filter(Boolean) }))
+    .filter((q) => q.question.trim() && q.answers.length)
+    .slice(0, 10);
+  const passageOk = skill === "reading" ? drill.passage.trim().length > 200 : drill.transcript.trim().length > 100;
+  if (questions.length < 4 || !passageOk) return { error: "The AI returned an incomplete set. Try again." };
+
+  const label = skill === "reading" ? "Reading" : "Listening";
+  const note = skill === "listening" ? " This is an AI-written drill with a synthetic voice, not an official IELTS recording." : "";
+  const [row] = await db
+    .insert(exercises)
+    .values({
+      userId: user.id,
+      title: `AI ${label}: ${drill.title.trim().slice(0, 120)}`,
+      skill,
+      testType: user.testType,
+      minutes: skill === "reading" ? 12 : 8,
+      content: {
+        passage: skill === "reading" ? `${drill.instructions.trim()}\n\n${drill.passage.trim()}` : `${drill.instructions.trim()}${note}`,
+        transcript: skill === "listening" ? drill.transcript.trim() : undefined,
+        questions,
+      },
+    })
+    .returning({ id: exercises.id });
+  revalidatePath("/practice");
+  redirect(`/practice/custom-${row.id}`);
+}

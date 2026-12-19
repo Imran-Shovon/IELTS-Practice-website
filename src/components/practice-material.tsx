@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { PublicExercise } from "@/lib/practice";
-import { speakText } from "@/lib/speech";
+import { speakScript } from "@/lib/speech";
 import { Button } from "./ui/button";
 export function PracticeMaterial({ exercise }: { exercise: PublicExercise }) {
   const [localAudio, setLocalAudio] = useState("");
@@ -55,7 +55,7 @@ export function PracticeMaterial({ exercise }: { exercise: PublicExercise }) {
                     setSpeaking(false);
                     return;
                   }
-                  const speech = speakText(exercise.content.syntheticAudio!);
+                  const speech = speakScript(exercise.content.syntheticAudio!);
                   stop.current = speech.stop;
                   setSpeaking(true);
                   void speech.done.then(() => setSpeaking(false));

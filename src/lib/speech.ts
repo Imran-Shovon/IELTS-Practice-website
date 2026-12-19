@@ -47,6 +47,8 @@ export function pickExaminerVoice(): SpeechSynthesisVoice | null {
   return english.find((v) => /en-GB/i.test(v.lang.replace("_", "-"))) ?? english[0] ?? null;
 }
 
+type Chunk = { text: string; voice: SpeechSynthesisVoice | null; pitch: number };
+
 /**
  * Speaks `text` sentence by sentence (avoids Chrome cutting off long utterances).
  * Returns a promise that settles when finished, plus a `stop` that settles it early.
@@ -55,10 +57,57 @@ export function speakText(text: string): { done: Promise<void>; stop: () => void
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     return { done: Promise.resolve(), stop: () => {} };
   }
+  const voice = pickExaminerVoice();
+  return speakChunks(splitSentences(text).map((t) => ({ text: t, voice, pitch: 1 })));
+}
+
+const SPEAKER_LABEL = /^\s*([A-Z][\w .'’-]{0,24}):\s+/;
+
+/**
+ * Speaks a listening script. Lines like "Tom: …" are read without the label,
+ * and each speaker gets a different voice (or pitch, if only one voice exists).
+ */
+export function speakScript(text: string): { done: Promise<void>; stop: () => void } {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    return { done: Promise.resolve(), stop: () => {} };
+  }
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.some((l) => SPEAKER_LABEL.test(l))) return speakText(text);
+
+  const voices = rankedVoices();
+  const PITCHES = [1, 0.8, 1.2, 0.9];
+  const speakers = new Map<string, number>();
+  const chunks: Chunk[] = [];
+  let current = "";
+  for (const line of lines) {
+    const m = SPEAKER_LABEL.exec(line);
+    if (m) current = m[1].trim();
+    if (!speakers.has(current)) speakers.set(current, speakers.size);
+    const i = speakers.get(current)!;
+    const voice = voices.length ? voices[i % voices.length] : null;
+    const pitch = voices.length > i ? 1 : PITCHES[i % PITCHES.length];
+    for (const t of splitSentences(m ? line.slice(m[0].length) : line)) chunks.push({ text: t, voice, pitch });
+  }
+  return speakChunks(chunks);
+}
+
+/** English voices, preferred ones first, then British, then any other English. */
+function rankedVoices(): SpeechSynthesisVoice[] {
+  const english = window.speechSynthesis
+    .getVoices()
+    .filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith("en"));
+  const preferred = VOICE_PREFERENCE.flatMap((re) => english.filter((v) => re.test(v.name)));
+  const british = english.filter((v) => /en-GB/i.test(v.lang.replace("_", "-")));
+  return [...new Set([...preferred, ...british, ...english])];
+}
+
+function splitSentences(text: string) {
+  return (text.match(/[^.!?]+[.!?]*/g) ?? [text]).map((s) => s.trim()).filter(Boolean);
+}
+
+function speakChunks(chunks: Chunk[]): { done: Promise<void>; stop: () => void } {
   const synth = window.speechSynthesis;
   synth.cancel();
-  const sentences = (text.match(/[^.!?]+[.!?]*/g) ?? [text]).map((s) => s.trim()).filter(Boolean);
-  const voice = pickExaminerVoice();
   let stopped = false;
   let finish: () => void = () => {};
   let guard: ReturnType<typeof setTimeout> | undefined;
@@ -71,21 +120,22 @@ export function speakText(text: string): { done: Promise<void>; stop: () => void
     let i = 0;
     const next = () => {
       clearTimeout(guard);
-      if (stopped || i >= sentences.length) return finish();
-      const sentence = sentences[i++];
+      if (stopped || i >= chunks.length) return finish();
+      const chunk = chunks[i++];
       const index = i;
       // Advance only once per sentence, whichever of end / error / guard comes first.
       const advance = () => {
         if (index === i) next();
       };
-      const u = new SpeechSynthesisUtterance(sentence);
-      if (voice) u.voice = voice;
-      u.lang = voice?.lang ?? "en-GB";
+      const u = new SpeechSynthesisUtterance(chunk.text);
+      if (chunk.voice) u.voice = chunk.voice;
+      u.lang = chunk.voice?.lang ?? "en-GB";
       u.rate = 0.95;
+      u.pitch = chunk.pitch;
       u.onend = advance;
       u.onerror = advance;
-      // Some browsers occasionally never fire onend — don't let the test hang.
-      guard = setTimeout(advance, 4000 + sentence.split(/\s+/).length * 600);
+      // Some browsers occasionally never fire onend — don't let playback hang.
+      guard = setTimeout(advance, 4000 + chunk.text.split(/\s+/).length * 600);
       synth.speak(u);
     };
     next();

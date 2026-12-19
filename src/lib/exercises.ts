@@ -2,12 +2,13 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { exercises } from "@/db/schema";
-import { STARTER_EXERCISES, type Exercise } from "./practice";
+import type { Exercise } from "./practice";
+import { DRILL_BY_KEY } from "./drills";
 export async function getExercise(
   key: string,
   userId: number,
 ): Promise<Exercise | null> {
-  const starter = STARTER_EXERCISES.find((e) => e.key === key);
+  const starter = DRILL_BY_KEY.get(key);
   if (starter) return starter;
   if (!/^custom-\d+$/.test(key)) return null;
   const row = await db.query.exercises.findFirst({

@@ -634,3 +634,51 @@ ${input.transcript}
 </transcript>`,
   );
 }
+
+// ---------- Practice drill generation ----------
+
+export const GeneratedExerciseSchema = z.object({
+  title: z.string().describe("Short topic title, 2–6 words, no 'Reading:'/'Listening:' prefix"),
+  instructions: z
+    .string()
+    .describe("Task instructions shown to the student, e.g. 'Complete the notes. Write ONE WORD AND/OR A NUMBER for each answer.'"),
+  passage: z
+    .string()
+    .describe("Reading: a title line, blank line, then 4–5 paragraphs labelled 'A. ', 'B. ' … separated by blank lines. Listening: empty string."),
+  transcript: z
+    .string()
+    .describe("Listening: the full script the synthetic voice reads (dialogues as 'Name: …'). Reading: empty string."),
+  questions: z
+    .array(
+      z.object({
+        question: z.string().describe("Question text; for multiple choice include the A/B/C(/D) options in the text"),
+        answers: z.array(z.string()).describe("All accepted answers, lowercase (e.g. ['8','eight'], ['b'], ['not given'])"),
+        explanation: z.string().describe("One sentence pointing to the evidence"),
+        type: z.string().describe("IELTS question type, e.g. 'True / False / Not Given', 'Note completion', 'Multiple choice'"),
+      }),
+    )
+    .describe("6–8 questions in the order the answers appear"),
+});
+export type GeneratedExercise = z.infer<typeof GeneratedExerciseSchema>;
+
+const DRILL_SYSTEM = `You write ORIGINAL IELTS practice material (never copy or imitate a specific published test). Match real IELTS difficulty for a student aiming at band 7.
+
+Reading drills: a 400–500 word academic passage (IELTS Academic) or a practical/workplace text (General Training), paragraphs labelled A, B, C, D (E). Use specific facts, hedged claims and paraphrase. Ask 7 questions mixing True/False/Not Given (or Yes/No/Not Given), matching information ("Which paragraph…? Write A, B, C or D."), multiple choice and sentence/summary completion with a stated word limit. FALSE and NOT GIVEN must be clearly distinguishable on careful reading.
+
+Listening drills: a 200–300 word script for a synthetic voice (a Section 1/2 everyday conversation or monologue, or a Section 3/4 academic discussion or lecture). Include real IELTS traps: self-corrections, a number changed, distractors mentioned then rejected, spelled names, paraphrase. Ask 6–7 questions (note/form completion with a word limit, multiple choice with letters, sentence completion) whose answers occur in order. Set passage to "".
+
+Every answer must be unambiguous from the text and fit the word limit. List all reasonable spellings/forms of each answer in lowercase.`;
+
+export function generateExercise(
+  cfg: AiConfig,
+  input: { skill: "reading" | "listening"; testType: "academic" | "general"; avoid: string[] },
+) {
+  return evaluate(
+    cfg,
+    GeneratedExerciseSchema,
+    DRILL_SYSTEM,
+    `Write one ${input.testType === "general" ? "General Training" : "Academic"} ${input.skill} drill on a NEW topic.
+Pick an interesting, realistic topic that is different from all of these: ${input.avoid.slice(0, 60).join("; ") || "(none yet)"}.
+Random seed for variety: ${Math.random().toString(36).slice(2, 8)}`,
+  );
+}

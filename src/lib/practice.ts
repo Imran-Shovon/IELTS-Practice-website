@@ -120,7 +120,9 @@ export function normalizeAnswer(value: string) {
     .trim()
     .toLowerCase()
     .replace(/[’‘]/g, "'")
-    .replace(/\s+/g, " ");
+    .replace(/\s+/g, " ")
+    .replace(/^[£$€]\s*/, "")
+    .replace(/[.,;!?]+$/, "");
 }
 export function gradeAnswers(
   content: ExerciseContent,

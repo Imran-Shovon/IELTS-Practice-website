@@ -127,7 +127,7 @@ export function ExamRunner({
           </div>
           <div className="space-y-4 rounded-xl border bg-card p-5">
             {exercise.content.questions.map((q, i) => (
-              <label key={i} className="block text-sm">
+              <label key={i} className="block text-sm whitespace-pre-line">
                 {i + 1}. {q.question}
                 <input
                   value={draft.answers[i] || ""}

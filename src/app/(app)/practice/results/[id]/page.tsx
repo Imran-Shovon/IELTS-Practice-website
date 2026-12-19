@@ -39,7 +39,7 @@ async function AttemptPage({ params }: { params: Promise<{ id: string }> }) {
       <div className="space-y-4">
         {attempt.results.map((r, i) => (
           <section key={i} className="space-y-2 rounded-xl border bg-card p-5">
-            <p className="font-medium">
+            <p className="font-medium whitespace-pre-line">
               {i + 1}. {r.question}
             </p>
             <p className={r.correct ? "text-success" : "text-destructive"}>

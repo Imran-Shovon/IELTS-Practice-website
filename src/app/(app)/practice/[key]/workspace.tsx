@@ -19,8 +19,13 @@ export function PracticeWorkspace({
   const [draft, setDraft] = useState<Draft>(() => {
     try {
       const stored = JSON.parse(localStorage.getItem(key) || "null");
+      // An unfinished attempt from hours ago would open already timed out: start fresh instead.
+      const stale =
+        stored?.startedAt > 0 &&
+        Date.now() - stored.startedAt > (exercise.minutes * 60 + 3 * 3600) * 1000;
       if (
         stored &&
+        !stale &&
         Array.isArray(stored.answers) &&
         Number.isFinite(stored.startedAt)
       )
@@ -88,9 +93,21 @@ export function PracticeWorkspace({
         )}
       </div>
       {draft.startedAt > 0 && remaining === 0 && (
-        <p role="status" className="rounded-lg bg-warning/10 p-3 text-sm">
-          Time is up. Answers are locked; submit to review them.
-        </p>
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning/10 p-3 text-sm"
+        >
+          <span>Time is up. Answers are locked; submit to review them, or start again.</span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setDraft({ answers: exercise.content.questions.map(() => ""), startedAt: 0 })
+            }
+          >
+            Start again
+          </Button>
+        </div>
       )}
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="rounded-xl border bg-card p-5">
@@ -99,7 +116,7 @@ export function PracticeWorkspace({
         <section className="space-y-5 rounded-xl border bg-card p-5">
           {exercise.content.questions.map((q, i) => (
             <div key={i}>
-              <label className="block text-sm font-medium" htmlFor={`q-${i}`}>
+              <label className="block text-sm font-medium whitespace-pre-line" htmlFor={`q-${i}`}>
                 {i + 1}. {q.question}
               </label>
               <input
