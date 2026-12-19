@@ -9,6 +9,7 @@ import {
   Settings,
   TriangleAlert,
   Headphones,
+  Sparkles,
   CalendarDays,
   type LucideIcon,
 } from "lucide-react";
@@ -57,6 +58,12 @@ export const NAV_GROUPS: { title?: string; items: NavItem[] }[] = [
         label: "Speaking",
         icon: Mic,
         hint: "Answers and full mock tests",
+      },
+      {
+        href: "/vocabulary/daily",
+        label: "Daily words",
+        icon: Sparkles,
+        hint: "New academic words every day",
       },
       {
         href: "/vocabulary",

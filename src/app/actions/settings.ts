@@ -28,6 +28,10 @@ const SettingsSchema = z.object({
     .refine((v) => v * 2 === Math.round(v * 2), "Use steps of 0.5"),
   testType: z.enum(["academic", "general"]),
   dailyGoalMinutes: z.coerce.number().int().min(10).max(720),
+  dailyNewWords: z.coerce
+    .number()
+    .int()
+    .refine((v) => [10, 15, 20].includes(v), "Pick 10, 15 or 20"),
 });
 
 export async function updateSettings(

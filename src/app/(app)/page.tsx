@@ -28,6 +28,7 @@ import {
 } from "@/db/schema";
 import { readinessBySkill } from "@/lib/readiness";
 import { getCurrentUser } from "@/lib/dal";
+import { dailyWordsToday } from "@/lib/daily-words";
 import {
   addDays,
   currentHour,
@@ -160,9 +161,11 @@ async function TodayPage() {
   );
   const overall = known.length === 4 ? overallBand(known) : null;
 
+  const daily = await dailyWordsToday(user.id);
   const tasks = planToday({
     hasExamDate: !!user.examDate,
     dueWords,
+    dailyWords: { ...daily, size: user.dailyNewWords },
     latest,
     target: user.targetBand,
     lastMock,
@@ -502,6 +505,7 @@ async function TodayPage() {
 function planToday(d: {
   hasExamDate: boolean;
   dueWords: number;
+  dailyWords: { started: boolean; answered: number; total: number; quiz: unknown; size: number };
   latest: Record<TestSkill, number | null>;
   target: number;
   lastMock: string | null;
@@ -517,6 +521,21 @@ function planToday(d: {
       detail: "Unlocks the countdown and pacing",
       href: "/settings",
       cta: "Set date",
+    });
+  }
+  const dw = d.dailyWords;
+  if (!dw.started || dw.answered < dw.total || !dw.quiz) {
+    const n = dw.started ? dw.total : dw.size;
+    const left = dw.started ? dw.total - dw.answered : n;
+    tasks.push({
+      icon: Sparkles,
+      color: SKILL_COLORS.vocabulary,
+      title: left > 0 ? `Learn today's ${n} new words` : "Take today's word quiz",
+      detail: left > 0
+        ? `${dw.answered > 0 ? `${left} left · ` : ""}About ${Math.ceil(n * 0.6)} min · academic words with examples`
+        : "2 min · locks in today's words",
+      href: "/vocabulary/daily",
+      cta: dw.answered > 0 ? "Continue" : "Start",
     });
   }
   if (d.dueWords > 0) {

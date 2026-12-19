@@ -43,6 +43,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             targetBand={user.targetBand}
             testType={user.testType}
             dailyGoalMinutes={user.dailyGoalMinutes}
+            dailyNewWords={user.dailyNewWords}
           />
         </CardContent>
       </Card>

@@ -13,6 +13,7 @@ type Props = {
   targetBand: number;
   testType: "academic" | "general";
   dailyGoalMinutes: number;
+  dailyNewWords: number;
 };
 
 const BANDS = Array.from({ length: 11 }, (_, i) => 4 + i * 0.5); // 4.0 … 9.0
@@ -77,6 +78,19 @@ export function SettingsForm(props: Props) {
           defaultValue={props.dailyGoalMinutes}
         />
         <FieldError errors={fe?.dailyGoalMinutes} />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="dailyNewWords">New words per day</Label>
+        <NativeSelect id="dailyNewWords" name="dailyNewWords" defaultValue={String(props.dailyNewWords)}>
+          {[10, 15, 20].map((n) => (
+            <option key={n} value={n}>
+              {n} words
+            </option>
+          ))}
+        </NativeSelect>
+        <p className="text-xs text-muted-foreground">Applies from tomorrow&apos;s set.</p>
+        <FieldError errors={fe?.dailyNewWords} />
       </div>
 
       <div className="flex items-center gap-3">

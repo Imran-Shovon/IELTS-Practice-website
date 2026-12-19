@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, desc, eq, like, or } from "drizzle-orm";
-import { Layers, BookOpen } from "lucide-react";
+import { Layers, BookOpen, Sparkles, ArrowRight, ListChecks } from "lucide-react";
 import { db } from "@/db";
 import { vocabulary } from "@/db/schema";
 import { getCurrentUser } from "@/lib/dal";
+import { dailyWordsToday } from "@/lib/daily-words";
 import { formatDate, todayISO } from "@/lib/dates";
 import { LEARNED_INTERVAL } from "@/lib/srs";
 import { deleteWord } from "@/app/actions/vocabulary";
@@ -30,6 +31,8 @@ export default async function VocabularyPage({ searchParams }: PageProps<"/vocab
     .where(eq(vocabulary.userId, user.id))
     .orderBy(desc(vocabulary.id));
 
+  const daily = await dailyWordsToday(user.id);
+  const dailyDone = daily.started && daily.answered === daily.total && !!daily.quiz;
   const due = all.filter((w) => w.nextReviewAt <= today).length;
   const learned = all.filter((w) => w.intervalDays >= LEARNED_INTERVAL).length;
   const topics = [...new Set(all.map((w) => w.topic).filter((t): t is string => !!t))].sort();
@@ -50,6 +53,10 @@ export default async function VocabularyPage({ searchParams }: PageProps<"/vocab
   return (
     <>
       <PageHeader title="Vocabulary" description="Collect words from your practice and review them with spaced repetition.">
+        <Link href="/vocabulary/learning" className={buttonVariants({ variant: "outline" })}>
+          <ListChecks />
+          My learning list
+        </Link>
         <Link
           href="/vocabulary/review"
           className={buttonVariants({ variant: due ? "default" : "outline" })}
@@ -65,6 +72,26 @@ export default async function VocabularyPage({ searchParams }: PageProps<"/vocab
         <Stat label="Due today" value={due} tone={due > 0 ? "bad" : "default"} hint={due > 0 ? "Ready to review" : "All caught up"} />
         <Stat label={`Learned (interval ≥ ${LEARNED_INTERVAL} days)`} value={learned} />
       </div>
+
+      <Link
+        href="/vocabulary/daily"
+        className="mb-6 flex items-center gap-4 rounded-2xl border bg-card p-4 shadow-xs transition-colors hover:bg-accent"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-primary">
+          <Sparkles className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Daily words</span>
+          <span className="block text-sm text-muted-foreground">
+            {dailyDone
+              ? `Done for today${daily.quiz ? ` · quiz ${daily.quiz.correct}/${daily.quiz.total}` : ""}`
+              : daily.started
+                ? `${daily.total - daily.answered} of ${daily.total} words left today`
+                : `${user.dailyNewWords} new academic words are waiting`}
+          </span>
+        </span>
+        <ArrowRight className="size-4 text-muted-foreground" />
+      </Link>
 
       <Card>
         <CardHeader>

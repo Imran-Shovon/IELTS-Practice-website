@@ -5,6 +5,7 @@ import {
   sqliteTable,
   text,
   index,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 // Skills tracked across the app
@@ -38,6 +39,7 @@ export const users = sqliteTable("users", {
     .notNull()
     .default("academic"),
   dailyGoalMinutes: integer("daily_goal_minutes").notNull().default(150),
+  dailyNewWords: integer("daily_new_words").notNull().default(20),
   // AI feedback key entered in Settings (encrypted; see lib/secret-box.ts).
   aiProvider: text("ai_provider", { enum: ["gemini", "anthropic"] }),
   aiKey: text("ai_key"),
@@ -265,3 +267,34 @@ export const examSessions = sqliteTable("exam_sessions", {
 });
 
 export type User = typeof users.$inferSelect;
+
+// Daily words: which word-bank entries a user has been given, and their choice.
+export const dailyWords = sqliteTable(
+  "daily_words",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: userId(),
+    wordKey: text("word_key").notNull(), // word-bank key (the headword)
+    date: text("date").notNull(), // day it was given, YYYY-MM-DD
+    position: integer("position").notNull(),
+    status: text("status", { enum: ["new", "known", "learning"] }).notNull().default("new"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("daily_words_user_word_idx").on(t.userId, t.wordKey),
+    index("daily_words_user_date_idx").on(t.userId, t.date),
+  ],
+);
+
+export const dailyWordQuizzes = sqliteTable(
+  "daily_word_quizzes",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: userId(),
+    date: text("date").notNull(),
+    correct: integer("correct").notNull(),
+    total: integer("total").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("daily_word_quizzes_user_date_idx").on(t.userId, t.date)],
+);

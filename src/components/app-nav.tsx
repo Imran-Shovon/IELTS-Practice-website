@@ -32,6 +32,14 @@ function matches(pathname: string | undefined, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+const SIDEBAR_HREFS = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
+
+/** Sidebar: highlight only the most specific link (so /vocabulary/daily is not also /vocabulary). */
+function sidebarMatches(pathname: string | undefined, href: string) {
+  if (!matches(pathname, href)) return false;
+  return !SIDEBAR_HREFS.some((h) => h.length > href.length && h.startsWith(href) && matches(pathname, h));
+}
+
 /** Sidebar navigation with the current page highlighted (reads the URL: render inside <Suspense>). */
 export function SidebarNav() {
   return <SidebarLinks pathname={usePathname()} />;
@@ -52,7 +60,7 @@ export function SidebarLinks({ pathname }: { pathname?: string }) {
             <SidebarLink
               key={item.href}
               item={item}
-              active={matches(pathname, item.href)}
+              active={sidebarMatches(pathname, item.href)}
             />
           ))}
         </div>
