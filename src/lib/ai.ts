@@ -1,34 +1,99 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import {
+  ApiError,
+  GoogleGenAI,
+  type GenerateContentResponse,
+} from "@google/genai";
 import { z } from "zod";
 
 const MODEL = "claude-opus-5-5";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 
-/** AI feedback is on when an Anthropic credential is configured. */
-export function aiEnabled() {
-  return Boolean(
-    process.env.ANTHROPIC_API_KEY ||
-      process.env.ANTHROPIC_AUTH_TOKEN ||
-      process.env.AI_ENABLED === "true", // e.g. local `ant auth login` profile
+export type AiProvider = "anthropic" | "gemini";
+/** Who grades and how: from the user's Settings, or the server's environment as a fallback. */
+export type AiConfig = {
+  provider: AiProvider;
+  apiKey?: string;
+  model?: string | null;
+  source: "settings" | "server";
+};
+
+/**
+ * Server-wide fallback from environment variables, used when the user hasn't saved a key:
+ * AI_PROVIDER if set (and its key exists), otherwise Claude, otherwise Gemini.
+ */
+export function envAiConfig(): AiConfig | null {
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  const hasAnthropic = Boolean(
+    anthropicKey ||
+    process.env.ANTHROPIC_AUTH_TOKEN ||
+    process.env.AI_ENABLED === "true",
   );
+  const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  const anthropic: AiConfig = {
+    provider: "anthropic",
+    apiKey: anthropicKey,
+    source: "server",
+  };
+  const gemini: AiConfig = {
+    provider: "gemini",
+    apiKey: geminiKey,
+    model: process.env.GEMINI_MODEL,
+    source: "server",
+  };
+  const pref = process.env.AI_PROVIDER;
+  if (pref === "gemini" && geminiKey) return gemini;
+  if (pref === "anthropic" && hasAnthropic) return anthropic;
+  if (hasAnthropic) return anthropic;
+  if (geminiKey) return gemini;
+  return null;
 }
 
-let client: Anthropic | null = null;
-function getClient() {
-  client ??= new Anthropic();
-  return client;
+const geminiModel = (cfg: AiConfig) => cfg.model || DEFAULT_GEMINI_MODEL;
+
+/** Human-readable name of the model a config uses. */
+export function aiModelLabel(cfg: AiConfig) {
+  return cfg.provider === "anthropic"
+    ? "Claude Opus 5.5"
+    : `Google Gemini (${geminiModel(cfg)})`;
+}
+
+const anthropicClients = new Map<string, Anthropic>();
+function getClient(cfg: AiConfig) {
+  const k = cfg.apiKey ?? "";
+  let c = anthropicClients.get(k);
+  if (!c) {
+    // No explicit key: the SDK falls back to ANTHROPIC_AUTH_TOKEN or a local `ant auth login` profile.
+    c = cfg.apiKey ? new Anthropic({ apiKey: cfg.apiKey }) : new Anthropic();
+    anthropicClients.set(k, c);
+  }
+  return c;
+}
+
+const geminiClients = new Map<string, GoogleGenAI>();
+function getGemini(cfg: AiConfig) {
+  const k = cfg.apiKey ?? "";
+  let c = geminiClients.get(k);
+  if (!c) {
+    c = new GoogleGenAI({ apiKey: cfg.apiKey });
+    geminiClients.set(k, c);
+  }
+  return c;
 }
 
 export class AiError extends Error {}
 
-async function evaluate<T extends z.ZodType>(
+async function evaluateClaude<T extends z.ZodType>(
+  cfg: AiConfig,
   schema: T,
   system: string,
   userContent: string,
+  image?: string | null,
 ): Promise<z.infer<T>> {
   try {
-    const response = await getClient().beta.messages.parse({
+    const response = await getClient(cfg).beta.messages.parse({
       model: MODEL,
       max_tokens: 16000,
       // If the model declines, the API re-runs the request on a fallback model.
@@ -36,7 +101,25 @@ async function evaluate<T extends z.ZodType>(
       fallbacks: "default",
       output_config: { effort: "medium", format: betaZodOutputFormat(schema) },
       system,
-      messages: [{ role: "user", content: userContent }],
+      messages: [
+        {
+          role: "user",
+          content: image
+            ? [
+                {
+                  type: "image",
+                  source: {
+                    type: "base64",
+                    media_type: image.slice(5, image.indexOf(";")) as
+                      "image/png" | "image/jpeg" | "image/webp",
+                    data: image.split(",")[1],
+                  },
+                },
+                { type: "text", text: userContent },
+              ]
+            : userContent,
+        },
+      ],
     });
     if (response.stop_reason === "refusal") {
       throw new AiError("The AI declined to evaluate this answer.");
@@ -48,13 +131,17 @@ async function evaluate<T extends z.ZodType>(
   } catch (err) {
     if (err instanceof AiError) throw err;
     if (err instanceof Anthropic.AuthenticationError) {
-      throw new AiError("AI is not configured correctly (invalid API key).");
+      throw new AiError(
+        "Your Anthropic API key was rejected. Check it in Settings.",
+      );
     }
     if (err instanceof Anthropic.RateLimitError) {
       throw new AiError("AI is busy (rate limited). Try again in a minute.");
     }
     if (err instanceof Anthropic.APIError) {
-      throw new AiError(`AI request failed (${err.status ?? "network"}). Try again.`);
+      throw new AiError(
+        `AI request failed (${err.status ?? "network"}). Try again.`,
+      );
     }
     throw err;
   }
@@ -62,13 +149,18 @@ async function evaluate<T extends z.ZodType>(
 
 const Criterion = z.object({
   band: z.number().describe("Band 0–9 in steps of 0.5"),
-  comment: z.string().describe("2–4 sentences: what earned this band and what holds it back"),
+  comment: z
+    .string()
+    .describe("2–4 sentences: what earned this band and what holds it back"),
 });
 
-/** Short free-text generation (used for the mock-test examiner's next line). */
-async function generateText(system: string, userContent: string): Promise<string> {
+async function generateTextClaude(
+  cfg: AiConfig,
+  system: string,
+  userContent: string,
+): Promise<string> {
   try {
-    const response = await getClient().beta.messages.create({
+    const response = await getClient(cfg).beta.messages.create({
       model: MODEL,
       max_tokens: 2000,
       betas: ["server-side-fallback-2026-07-01"],
@@ -78,7 +170,8 @@ async function generateText(system: string, userContent: string): Promise<string
       system,
       messages: [{ role: "user", content: userContent }],
     });
-    if (response.stop_reason === "refusal") throw new AiError("The AI declined.");
+    if (response.stop_reason === "refusal")
+      throw new AiError("The AI declined.");
     const text = response.content
       .map((b) => (b.type === "text" ? b.text : ""))
       .join("")
@@ -91,6 +184,167 @@ async function generateText(system: string, userContent: string): Promise<string
       throw new AiError(`AI request failed (${err.status ?? "network"}).`);
     }
     throw err;
+  }
+}
+
+// ---------- Gemini ----------
+
+/** Zod schema -> JSON Schema for Gemini's structured output. */
+function geminiSchema(schema: z.ZodType) {
+  const json = z.toJSONSchema(schema) as Record<string, unknown>;
+  delete json.$schema;
+  return json;
+}
+
+function checkGemini(res: GenerateContentResponse) {
+  if (res.promptFeedback?.blockReason)
+    throw new AiError("The AI declined to evaluate this answer.");
+  const reason = res.candidates?.[0]?.finishReason;
+  if (reason === "MAX_TOKENS")
+    throw new AiError("The AI response was incomplete. Please try again.");
+  if (reason && reason !== "STOP")
+    throw new AiError("The AI declined to evaluate this answer.");
+}
+
+function geminiError(err: unknown, model: string): unknown {
+  if (err instanceof AiError) return err;
+  if (err instanceof SyntaxError)
+    return new AiError("The AI response was incomplete. Please try again.");
+  if (err instanceof ApiError) {
+    if (err.status === 429) {
+      return new AiError(
+        "Gemini's free-tier limit was reached. Wait a minute (or until tomorrow for the daily limit) and try again.",
+      );
+    }
+    if (err.status === 404)
+      return new AiError(
+        `Gemini model "${model}" was not found. Choose a current model in Settings.`,
+      );
+    if (err.status === 400 || err.status === 401 || err.status === 403) {
+      return new AiError(
+        "Your Gemini API key was rejected. Check it in Settings.",
+      );
+    }
+    return new AiError(`AI request failed (${err.status}). Try again.`);
+  }
+  return err;
+}
+
+async function evaluateGemini<T extends z.ZodType>(
+  cfg: AiConfig,
+  schema: T,
+  system: string,
+  userContent: string,
+  image?: string | null,
+): Promise<z.infer<T>> {
+  try {
+    const res = await getGemini(cfg).models.generateContent({
+      model: geminiModel(cfg),
+      contents: image
+        ? [
+            { text: userContent },
+            {
+              inlineData: {
+                mimeType: image.slice(5, image.indexOf(";")),
+                data: image.split(",")[1],
+              },
+            },
+          ]
+        : userContent,
+      config: {
+        systemInstruction: system,
+        responseMimeType: "application/json",
+        responseJsonSchema: geminiSchema(schema),
+        maxOutputTokens: 16000,
+      },
+    });
+    checkGemini(res);
+    const parsed = schema.safeParse(JSON.parse(res.text ?? ""));
+    if (!parsed.success)
+      throw new AiError("The AI response was incomplete. Please try again.");
+    return parsed.data;
+  } catch (err) {
+    throw geminiError(err, geminiModel(cfg));
+  }
+}
+
+async function generateTextGemini(
+  cfg: AiConfig,
+  system: string,
+  userContent: string,
+): Promise<string> {
+  try {
+    const res = await getGemini(cfg).models.generateContent({
+      model: geminiModel(cfg),
+      contents: userContent,
+      config: { systemInstruction: system, maxOutputTokens: 2000 },
+    });
+    checkGemini(res);
+    const text = res.text?.trim();
+    if (!text) throw new AiError("Empty AI response.");
+    return text;
+  } catch (err) {
+    throw geminiError(err, geminiModel(cfg));
+  }
+}
+
+// ---------- Provider dispatch ----------
+
+function evaluate<T extends z.ZodType>(
+  cfg: AiConfig,
+  schema: T,
+  system: string,
+  userContent: string,
+  image?: string | null,
+) {
+  return cfg.provider === "gemini"
+    ? evaluateGemini(cfg, schema, system, userContent, image)
+    : evaluateClaude(cfg, schema, system, userContent, image);
+}
+
+/** Short free-text generation (used for the mock-test examiner's next line). */
+function generateText(cfg: AiConfig, system: string, userContent: string) {
+  return cfg.provider === "gemini"
+    ? generateTextGemini(cfg, system, userContent)
+    : generateTextClaude(cfg, system, userContent);
+}
+
+/** Checks a key with a free "get model" request (no tokens are used). */
+export async function verifyAiKey(
+  cfg: AiConfig,
+): Promise<{ ok: true } | { error: string }> {
+  try {
+    if (cfg.provider === "gemini")
+      await getGemini(cfg).models.get({ model: geminiModel(cfg) });
+    else await getClient(cfg).models.retrieve(MODEL);
+    return { ok: true };
+  } catch (err) {
+    const status =
+      err instanceof ApiError
+        ? err.status
+        : err instanceof Anthropic.APIError
+          ? err.status
+          : undefined;
+    if (status === 400 || status === 401 || status === 403)
+      return {
+        error: "That API key was rejected. Check you copied all of it.",
+      };
+    if (status === 404) {
+      return {
+        error:
+          cfg.provider === "gemini"
+            ? `The key works, but model "${geminiModel(cfg)}" wasn't found. Try another model name.`
+            : "This key can't access Claude Opus 5.5.",
+      };
+    }
+    if (status === 429)
+      return {
+        error:
+          "The provider is rate limiting this key right now. Try again in a minute.",
+      };
+    return {
+      error: "Couldn't reach the AI provider to check the key. Try again.",
+    };
   }
 }
 
@@ -107,23 +361,27 @@ Rules:
 - You may build on the candidate's previous answer (e.g. "Why do you think that is?") when natural, but do not repeat a question already asked.
 - Use British English.`;
 
-export function examinerQuestion(input: {
-  part: 1 | 2 | 3;
-  index: number;
-  p1Topic: string;
-  cueTopic: string;
-  transcript: string;
-}) {
+export function examinerQuestion(
+  cfg: AiConfig,
+  input: {
+    part: 1 | 2 | 3;
+    index: number;
+    p1Topic: string;
+    cueTopic: string;
+    transcript: string;
+  },
+) {
   const task =
     input.part === 1
       ? input.index <= 2
         ? `Ask Part 1 question ${input.index} of 5. Questions 1–2 are about whether the candidate works or studies, or about where they live.`
-        : `Ask Part 1 question ${input.index} of 5. Questions 3–5 are about the topic "${input.p1Topic}".${input.index === 3 ? " Introduce the topic naturally, e.g. \"Let's talk about …\"." : ""}`
+        : `Ask Part 1 question ${input.index} of 5. Questions 3–5 are about the topic "${input.p1Topic}".${input.index === 3 ? ' Introduce the topic naturally, e.g. "Let\'s talk about …".' : ""}`
       : input.part === 2
         ? `The candidate has just finished their Part 2 long turn on "${input.cueTopic}". Ask ONE short rounding-off question related to it.`
         : `Ask Part 3 question ${input.index} of 4: a general discussion question related to the Part 2 topic "${input.cueTopic}".`;
 
   return generateText(
+    cfg,
     EXAMINER_SYSTEM,
     `<conversation_so_far>
 ${input.transcript}
@@ -136,34 +394,56 @@ ${task}`,
 export const MockFeedbackSchema = z.object({
   overallBand: z
     .number()
-    .describe("Estimated overall band from the three assessable criteria, 0–9 in steps of 0.5"),
+    .describe(
+      "Estimated overall band from the three assessable criteria, 0–9 in steps of 0.5",
+    ),
   criteria: z.object({
-    fluencyCoherence: Criterion.describe("Judged from the transcript: answer length, development, hesitation markers, linking"),
+    fluencyCoherence: Criterion.describe(
+      "Judged from the transcript: answer length, development, hesitation markers, linking",
+    ),
     lexicalResource: Criterion,
     grammaticalRange: Criterion.describe("Grammatical Range and Accuracy"),
   }),
-  summary: z.string().describe("2–3 sentence verdict on the whole test, addressed to the student"),
+  summary: z
+    .string()
+    .describe(
+      "2–3 sentence verdict on the whole test, addressed to the student",
+    ),
   partComments: z
     .object({
       part1: z.string().describe("2–3 sentences on Part 1 performance"),
-      part2: z.string().describe("2–3 sentences on the Part 2 long turn: length, coverage of the cue card points, organisation"),
-      part3: z.string().describe("2–3 sentences on Part 3: depth of ideas, reasons, examples"),
+      part2: z
+        .string()
+        .describe(
+          "2–3 sentences on the Part 2 long turn: length, coverage of the cue card points, organisation",
+        ),
+      part3: z
+        .string()
+        .describe("2–3 sentences on Part 3: depth of ideas, reasons, examples"),
     })
     .describe("Short comments per part"),
   strengths: z.array(z.string()).describe("2–4 specific strengths"),
-  improvements: z.array(z.string()).describe("3–5 specific, actionable tips, most important first"),
+  improvements: z
+    .array(z.string())
+    .describe("3–5 specific, actionable tips, most important first"),
   corrections: z
     .array(
       z.object({
-        original: z.string().describe("Exact phrase from the candidate's answers"),
+        original: z
+          .string()
+          .describe("Exact phrase from the candidate's answers"),
         corrected: z.string(),
         explanation: z.string(),
       }),
     )
-    .describe("Up to 8 of the most important grammar / word-choice corrections"),
+    .describe(
+      "Up to 8 of the most important grammar / word-choice corrections",
+    ),
   usefulPhrases: z
     .array(z.string())
-    .describe("5–8 natural phrases, idioms or linkers the student could use in topics like these"),
+    .describe(
+      "5–8 natural phrases, idioms or linkers the student could use in topics like these",
+    ),
 });
 export type MockFeedback = z.infer<typeof MockFeedbackSchema>;
 
@@ -175,12 +455,16 @@ Rules:
 - Be calibrated and honest; do not inflate. Overall band = average of the three criteria, rounded to the nearest 0.5.
 - Quote corrections exactly from the candidate's words. Address the student as "you".`;
 
-export function evaluateMockTest(input: {
-  transcript: string;
-  speakingSeconds: number;
-  targetBand: number;
-}) {
+export function evaluateMockTest(
+  cfg: AiConfig,
+  input: {
+    transcript: string;
+    speakingSeconds: number;
+    targetBand: number;
+  },
+) {
   return evaluate(
+    cfg,
     MockFeedbackSchema,
     MOCK_EVAL_SYSTEM,
     `Student's target band: ${input.targetBand}
@@ -195,22 +479,32 @@ ${input.transcript}
 // ---------- Writing ----------
 
 export const WritingFeedbackSchema = z.object({
-  overallBand: z.number().describe("Overall band for this task, 0–9 in steps of 0.5"),
+  overallBand: z
+    .number()
+    .describe("Overall band for this task, 0–9 in steps of 0.5"),
   criteria: z.object({
-    taskResponse: Criterion.describe("Task Achievement (Task 1) or Task Response (Task 2)"),
+    taskResponse: Criterion.describe(
+      "Task Achievement (Task 1) or Task Response (Task 2)",
+    ),
     coherenceCohesion: Criterion,
     lexicalResource: Criterion,
     grammaticalRange: Criterion.describe("Grammatical Range and Accuracy"),
   }),
-  summary: z.string().describe("2–3 sentence overall verdict addressed to the student"),
+  summary: z
+    .string()
+    .describe("2–3 sentence overall verdict addressed to the student"),
   strengths: z.array(z.string()).describe("2–4 specific strengths"),
   improvements: z
     .array(z.string())
-    .describe("3–5 specific, actionable changes that would raise the band, most important first"),
+    .describe(
+      "3–5 specific, actionable changes that would raise the band, most important first",
+    ),
   corrections: z
     .array(
       z.object({
-        original: z.string().describe("Exact sentence or phrase from the essay"),
+        original: z
+          .string()
+          .describe("Exact sentence or phrase from the essay"),
         corrected: z.string(),
         explanation: z.string().describe("One short sentence"),
       }),
@@ -222,25 +516,31 @@ export const WritingFeedbackSchema = z.object({
 });
 export type WritingFeedback = z.infer<typeof WritingFeedbackSchema>;
 
-const WRITING_SYSTEM = `You are an experienced IELTS Writing examiner. Assess the candidate's response strictly using the official public IELTS Writing band descriptors for the given task (Academic Task 1 or Task 2).
+const WRITING_SYSTEM = `You are an experienced IELTS Writing examiner. Assess the candidate's response using the official public IELTS Writing band descriptors for the stated test type and task. General Training Task 1 is a letter: assess purpose, all bullet points, tone and register. Academic Task 1 describes visual information: assess overview, key features and accurate comparisons. If an image is attached, examine it as the task's source visual.
 
 Rules:
-- Be calibrated and honest, not encouraging: a typical good-but-flawed response is band 6–6.5. Do not inflate.
+- Assess the evidence against the descriptors without anchoring to a typical band or to the student's target.
 - Penalise under-length responses (Task 1 < 150 words, Task 2 < 250 words) and off-topic or memorised content as the descriptors require.
 - Overall band for the task = average of the four criteria, rounded to the nearest 0.5 (round .25 and .75 up).
 - Quote corrections exactly from the essay. Keep comments specific to this essay.
 - Address the student as "you".`;
 
-export function evaluateWriting(input: {
-  taskType: "task1" | "task2";
-  prompt: string;
-  essay: string;
-  wordCount: number;
-  minutes: number | null;
-  targetBand: number;
-}) {
-  const task = input.taskType === "task1" ? "Academic Writing Task 1" : "Writing Task 2";
+export function evaluateWriting(
+  cfg: AiConfig,
+  input: {
+    taskType: "task1" | "task2";
+    testType?: "academic" | "general";
+    image?: string | null;
+    prompt: string;
+    essay: string;
+    wordCount: number;
+    minutes: number | null;
+    targetBand: number;
+  },
+) {
+  const task = `${input.testType === "general" ? "General Training" : "Academic"} Writing ${input.taskType === "task1" ? "Task 1" : "Task 2"}`;
   return evaluate(
+    cfg,
     WritingFeedbackSchema,
     WRITING_SYSTEM,
     `Task type: ${task}
@@ -254,6 +554,7 @@ ${input.prompt}
 <response>
 ${input.essay}
 </response>`,
+    input.image,
   );
 }
 
@@ -262,15 +563,21 @@ ${input.essay}
 export const SpeakingFeedbackSchema = z.object({
   overallBand: z
     .number()
-    .describe("Estimated band from the three assessable criteria, 0–9 in steps of 0.5"),
+    .describe(
+      "Estimated band from the three assessable criteria, 0–9 in steps of 0.5",
+    ),
   criteria: z.object({
-    fluencyCoherence: Criterion.describe("Judged from the transcript: length, hesitation markers, linking, development"),
+    fluencyCoherence: Criterion.describe(
+      "Judged from the transcript: length, hesitation markers, linking, development",
+    ),
     lexicalResource: Criterion,
     grammaticalRange: Criterion.describe("Grammatical Range and Accuracy"),
   }),
   summary: z.string().describe("2–3 sentence verdict addressed to the student"),
   strengths: z.array(z.string()).describe("2–3 specific strengths"),
-  improvements: z.array(z.string()).describe("3–5 specific, actionable tips, most important first"),
+  improvements: z
+    .array(z.string())
+    .describe("3–5 specific, actionable tips, most important first"),
   corrections: z
     .array(
       z.object({
@@ -282,10 +589,14 @@ export const SpeakingFeedbackSchema = z.object({
     .describe("Up to 5 important grammar / word-choice corrections"),
   usefulPhrases: z
     .array(z.string())
-    .describe("4–6 natural, topic-specific phrases or idioms the student could have used"),
+    .describe(
+      "4–6 natural, topic-specific phrases or idioms the student could have used",
+    ),
   improvedAnswer: z
     .string()
-    .describe("A natural band-8 version of the answer, similar length to what fits the part, keeping the student's ideas"),
+    .describe(
+      "A natural band-8 version of the answer, similar length to what fits the part, keeping the student's ideas",
+    ),
 });
 export type SpeakingFeedback = z.infer<typeof SpeakingFeedbackSchema>;
 
@@ -297,14 +608,18 @@ Rules:
 - Be calibrated and honest; do not inflate. Overall band = average of the three criteria, rounded to the nearest 0.5.
 - Address the student as "you".`;
 
-export function evaluateSpeaking(input: {
-  part: number;
-  question: string;
-  transcript: string;
-  durationSeconds: number | null;
-  targetBand: number;
-}) {
+export function evaluateSpeaking(
+  cfg: AiConfig,
+  input: {
+    part: number;
+    question: string;
+    transcript: string;
+    durationSeconds: number | null;
+    targetBand: number;
+  },
+) {
   return evaluate(
+    cfg,
     SpeakingFeedbackSchema,
     SPEAKING_SYSTEM,
     `Speaking Part ${input.part}

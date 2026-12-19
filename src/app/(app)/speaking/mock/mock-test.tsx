@@ -299,8 +299,11 @@ export function MockTest({ aiOn }: { aiOn: boolean }) {
             </p>
             {!aiOn && (
               <p className="rounded-lg bg-muted p-3 text-muted-foreground">
-                AI is off, so the examiner uses the built-in question bank and no band is estimated. Add an{" "}
-                <code>ANTHROPIC_API_KEY</code> to enable the AI examiner.
+                AI is off, so the examiner uses the built-in question bank and no band is estimated. Add an API key in{" "}
+                <a href="/settings#ai" className="font-medium text-primary hover:underline">
+                  Settings
+                </a>{" "}
+                (Google Gemini has a free tier) to enable the AI examiner.
               </p>
             )}
             <label className="flex items-center gap-2">

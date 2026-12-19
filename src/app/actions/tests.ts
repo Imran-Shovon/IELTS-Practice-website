@@ -19,6 +19,8 @@ const base = {
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date"),
   source: optionalText,
   notes: optionalText,
+  scope: z.enum(["full", "exercise"]).default("full"),
+  assessment: z.enum(["practice", "teacher", "ai_partial"]).default("practice"),
 };
 
 const TestSchema = z.discriminatedUnion("skill", [
@@ -52,21 +54,24 @@ export async function addPracticeTest(
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
   }
   const data = parsed.data;
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { testType: true },
+  });
 
   if ("rawScore" in data) {
     // Band is always computed on the server from the raw score.
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
-      columns: { testType: true },
-    });
     await db.insert(practiceTests).values({
       ...data,
       userId,
       total: 40,
+      testType: user?.testType ?? "academic",
       band: rawToBand(data.skill, data.rawScore, user?.testType),
     });
   } else if ("band" in data) {
-    await db.insert(practiceTests).values({ ...data, userId });
+    await db
+      .insert(practiceTests)
+      .values({ ...data, userId, testType: user?.testType ?? "academic" });
   }
 
   revalidatePath("/", "layout");

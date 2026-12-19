@@ -4,11 +4,28 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { mockTests, practiceTests, studySessions, users, type MockTurn } from "@/db/schema";
+import {
+  mockTests,
+  practiceTests,
+  studySessions,
+  users,
+  type MockTurn,
+} from "@/db/schema";
 import { verifySession } from "@/lib/dal";
 import { todayISO } from "@/lib/dates";
-import { AiError, aiEnabled, evaluateMockTest, examinerQuestion, type MockFeedback } from "@/lib/ai";
-import { SPEAKING_PART1, SPEAKING_PART2, SPEAKING_PART3, pickRandom } from "@/lib/prompts";
+import {
+  AiError,
+  evaluateMockTest,
+  examinerQuestion,
+  type MockFeedback,
+} from "@/lib/ai";
+import { getAiConfig } from "@/lib/ai-config";
+import {
+  SPEAKING_PART1,
+  SPEAKING_PART2,
+  SPEAKING_PART3,
+  pickRandom,
+} from "@/lib/prompts";
 import {
   END_TEXT,
   MOCK_STEPS,
@@ -26,7 +43,8 @@ export type ExaminerLine = {
   cueCard?: string;
 };
 
-const roundBand = (b: number) => Math.min(9, Math.max(0, Math.round(b * 2) / 2));
+const roundBand = (b: number) =>
+  Math.min(9, Math.max(0, Math.round(b * 2) / 2));
 
 function formatTranscript(turns: MockTurn[]) {
   return turns
@@ -48,15 +66,24 @@ async function loadTest(id: number, userId: number) {
 function fallbackQuestion(part: 1 | 2 | 3, index: number, asked: string) {
   if (part === 1 && index === 1) return "Do you work, or are you a student?";
   if (part === 1 && index === 2) return "Where do you live at the moment?";
-  if (part === 2) return "Is this something you often talk about with other people?";
-  const bank = (part === 1 ? SPEAKING_PART1 : SPEAKING_PART3).filter((q) => !asked.includes(q));
-  return pickRandom(bank.length ? bank : part === 1 ? SPEAKING_PART1 : SPEAKING_PART3);
+  if (part === 2)
+    return "Is this something you often talk about with other people?";
+  const bank = (part === 1 ? SPEAKING_PART1 : SPEAKING_PART3).filter(
+    (q) => !asked.includes(q),
+  );
+  return pickRandom(
+    bank.length ? bank : part === 1 ? SPEAKING_PART1 : SPEAKING_PART3,
+  );
 }
 
-export async function startMockTest(): Promise<{ id: number; line: ExaminerLine }> {
+export async function startMockTest(): Promise<{
+  id: number;
+  line: ExaminerLine;
+}> {
   const { userId } = await verifySession();
   const first = MOCK_STEPS[0];
-  if (first.kind !== "fixed") throw new Error("Mock test must start with a fixed line");
+  if (first.kind !== "fixed")
+    throw new Error("Mock test must start with a fixed line");
 
   const [row] = await db
     .insert(mockTests)
@@ -70,7 +97,10 @@ export async function startMockTest(): Promise<{ id: number; line: ExaminerLine 
     .returning({ id: mockTests.id });
 
   revalidatePath("/speaking");
-  return { id: row.id, line: { step: 0, kind: "question", part: first.part, say: first.text } };
+  return {
+    id: row.id,
+    line: { step: 0, kind: "question", part: first.part, say: first.text },
+  };
 }
 
 /**
@@ -102,9 +132,14 @@ export async function respondMockTest(
 
   const turns: MockTurn[] = [
     ...test.turns,
-    { role: "candidate", part: MOCK_STEPS[step].part, text: answer.trim().slice(0, 5000) || "(no answer)" },
+    {
+      role: "candidate",
+      part: MOCK_STEPS[step].part,
+      text: answer.trim().slice(0, 5000) || "(no answer)",
+    },
   ];
-  const speakingSeconds = test.speakingSeconds + Math.max(0, Math.min(600, Math.round(seconds)));
+  const speakingSeconds =
+    test.speakingSeconds + Math.max(0, Math.min(600, Math.round(seconds)));
   const nextStep = step + 1;
   const next = MOCK_STEPS[nextStep];
 
@@ -113,19 +148,31 @@ export async function respondMockTest(
 
   if (next.kind === "fixed") {
     examinerText = next.text;
-    line = { step: nextStep, kind: "question", part: next.part, say: next.text };
+    line = {
+      step: nextStep,
+      kind: "question",
+      part: next.part,
+      say: next.text,
+    };
   } else if (next.kind === "cue") {
     examinerText = `${PART2_INTRO}\n[Cue card]\n${test.cueCard}\n${PART2_START}`;
-    line = { step: nextStep, kind: "cue", part: 2, say: PART2_INTRO, cueCard: test.cueCard };
+    line = {
+      step: nextStep,
+      kind: "cue",
+      part: 2,
+      say: PART2_INTRO,
+      cueCard: test.cueCard,
+    };
   } else if (next.kind === "end") {
     examinerText = END_TEXT;
     line = { step: nextStep, kind: "end", part: 3, say: END_TEXT };
   } else {
     const transcript = formatTranscript(turns);
+    const ai = await getAiConfig(userId);
     let question: string;
     try {
-      if (!aiEnabled()) throw new AiError("AI off");
-      question = await examinerQuestion({
+      if (!ai) throw new AiError("AI off");
+      question = await examinerQuestion(ai, {
         part: next.part,
         index: next.index,
         p1Topic: test.p1Topic,
@@ -133,11 +180,17 @@ export async function respondMockTest(
         transcript,
       });
     } catch (err) {
-      if (!(err instanceof AiError) || aiEnabled()) console.error("Examiner question failed", err);
+      if (!(err instanceof AiError) || ai)
+        console.error("Examiner question failed", err);
       question = fallbackQuestion(next.part, next.index, transcript);
     }
     examinerText = next.lead ? `${next.lead} ${question}` : question;
-    line = { step: nextStep, kind: "question", part: next.part, say: examinerText };
+    line = {
+      step: nextStep,
+      kind: "question",
+      part: next.part,
+      say: examinerText,
+    };
   }
 
   turns.push({ role: "examiner", part: next.part, text: examinerText });
@@ -145,11 +198,19 @@ export async function respondMockTest(
 
   await db
     .update(mockTests)
-    .set({ turns, step: nextStep, speakingSeconds, status: done ? "completed" : "in_progress" })
+    .set({
+      turns,
+      step: nextStep,
+      speakingSeconds,
+      status: done ? "completed" : "in_progress",
+    })
     .where(and(eq(mockTests.id, id), eq(mockTests.step, step))); // guards double submits
 
   if (done) {
-    const minutes = Math.max(1, Math.min(30, Math.round((Date.now() - test.createdAt.getTime()) / 60000)));
+    const minutes = Math.max(
+      1,
+      Math.min(30, Math.round((Date.now() - test.createdAt.getTime()) / 60000)),
+    );
     await db.insert(studySessions).values({
       userId,
       date: test.date,
@@ -162,12 +223,16 @@ export async function respondMockTest(
   return line;
 }
 
-export async function requestMockFeedback(id: number): Promise<{ ok: true } | { error: string }> {
+export async function requestMockFeedback(
+  id: number,
+): Promise<{ ok: true } | { error: string }> {
   const { userId } = await verifySession();
-  if (!aiEnabled()) return { error: "AI feedback is not configured." };
+  const ai = await getAiConfig(userId);
+  if (!ai) return { error: "AI feedback is off. Add an API key in Settings." };
   const test = await loadTest(id, userId);
   if (!test) return { error: "Test not found." };
-  if (test.status !== "completed") return { error: "This test wasn't finished." };
+  if (test.status !== "completed")
+    return { error: "This test wasn't finished." };
   if (test.aiFeedback) return { ok: true };
 
   const user = await db.query.users.findFirst({
@@ -175,7 +240,7 @@ export async function requestMockFeedback(id: number): Promise<{ ok: true } | { 
     columns: { targetBand: true },
   });
   try {
-    const feedback: MockFeedback = await evaluateMockTest({
+    const feedback: MockFeedback = await evaluateMockTest(ai, {
       transcript: formatTranscript(test.turns),
       speakingSeconds: test.speakingSeconds,
       targetBand: user?.targetBand ?? 7,
@@ -200,7 +265,10 @@ export async function addMockBandToTests(id: number) {
   if (!test?.aiBand) return;
   const source = `Mock speaking test #${id} (AI examiner)`;
   const exists = await db.query.practiceTests.findFirst({
-    where: and(eq(practiceTests.userId, userId), eq(practiceTests.source, source)),
+    where: and(
+      eq(practiceTests.userId, userId),
+      eq(practiceTests.source, source),
+    ),
     columns: { id: true },
   });
   if (!exists) {
@@ -209,6 +277,8 @@ export async function addMockBandToTests(id: number) {
       date: test.date,
       skill: "speaking",
       band: test.aiBand,
+      scope: "full",
+      assessment: "ai_partial",
       source,
       notes: "Estimated from transcript (pronunciation not assessed)",
     });
@@ -218,7 +288,9 @@ export async function addMockBandToTests(id: number) {
 
 export async function deleteMockTest(id: number) {
   const { userId } = await verifySession();
-  await db.delete(mockTests).where(and(eq(mockTests.id, id), eq(mockTests.userId, userId)));
+  await db
+    .delete(mockTests)
+    .where(and(eq(mockTests.id, id), eq(mockTests.userId, userId)));
   revalidatePath("/speaking");
   redirect("/speaking");
 }

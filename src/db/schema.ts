@@ -38,6 +38,11 @@ export const users = sqliteTable("users", {
     .notNull()
     .default("academic"),
   dailyGoalMinutes: integer("daily_goal_minutes").notNull().default(150),
+  // AI feedback key entered in Settings (encrypted; see lib/secret-box.ts).
+  aiProvider: text("ai_provider", { enum: ["gemini", "anthropic"] }),
+  aiKey: text("ai_key"),
+  aiKeyHint: text("ai_key_hint"), // last 4 characters, for display
+  aiModel: text("ai_model"), // optional Gemini model override
   createdAt: createdAt(),
 });
 
@@ -68,6 +73,17 @@ export const practiceTests = sqliteTable(
     rawScore: integer("raw_score"), // e.g. 31 (listening/reading)
     total: integer("total"), // e.g. 40
     band: real("band").notNull(),
+    testType: text("test_type", { enum: ["academic", "general"] })
+      .notNull()
+      .default("academic"),
+    scope: text("scope", { enum: ["full", "exercise"] })
+      .notNull()
+      .default("full"),
+    assessment: text("assessment", {
+      enum: ["practice", "teacher", "ai_partial"],
+    })
+      .notNull()
+      .default("practice"),
     source: text("source"), // e.g. "Cambridge 18 Test 2"
     notes: text("notes"),
     createdAt: createdAt(),
@@ -80,6 +96,12 @@ export const writingEntries = sqliteTable("writing_entries", {
   userId: userId(),
   date: text("date").notNull(),
   taskType: text("task_type", { enum: ["task1", "task2"] }).notNull(),
+  testType: text("test_type", { enum: ["academic", "general"] })
+    .notNull()
+    .default("academic"),
+  revisionOf: integer("revision_of"),
+  visualId: text("visual_id"),
+  visualImage: text("visual_image"),
   prompt: text("prompt").notNull(),
   essay: text("essay").notNull(),
   wordCount: integer("word_count").notNull(),
@@ -94,6 +116,7 @@ export const speakingEntries = sqliteTable("speaking_entries", {
   userId: userId(),
   date: text("date").notNull(),
   part: integer("part").notNull(), // 1 | 2 | 3
+  retryOf: integer("retry_of"),
   durationSeconds: integer("duration_seconds"),
   question: text("question").notNull(),
   audioUrl: text("audio_url"),
@@ -152,8 +175,93 @@ export const mistakes = sqliteTable("mistakes", {
   skill: text("skill", { enum: SKILLS }).notNull(),
   questionType: text("question_type").notNull(),
   description: text("description").notNull(),
+  question: text("question"),
+  yourAnswer: text("your_answer"),
+  correctAnswer: text("correct_answer"),
+  nextReviewAt: text("next_review_at"),
+  reviewCount: integer("review_count").notNull().default(0),
+  intervalDays: integer("interval_days").notNull().default(0),
+  lastRetry: text("last_retry"),
   fixed: integer("fixed", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
+});
+
+export type PracticeQuestion = {
+  question: string;
+  answers: string[];
+  explanation: string;
+  type: string;
+};
+export type ExerciseContent = {
+  passage: string;
+  transcript?: string;
+  audioUrl?: string;
+  questions: PracticeQuestion[];
+};
+export const exercises = sqliteTable("exercises", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: userId(),
+  title: text("title").notNull(),
+  skill: text("skill", { enum: ["listening", "reading"] }).notNull(),
+  testType: text("test_type", { enum: ["academic", "general"] })
+    .notNull()
+    .default("academic"),
+  minutes: integer("minutes").notNull(),
+  content: text("content", { mode: "json" }).$type<ExerciseContent>().notNull(),
+  createdAt: createdAt(),
+});
+export type AnswerResult = PracticeQuestion & {
+  answer: string;
+  correct: boolean;
+};
+export const exerciseAttempts = sqliteTable("exercise_attempts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: userId(),
+  exerciseKey: text("exercise_key").notNull(),
+  title: text("title").notNull(),
+  skill: text("skill", { enum: ["listening", "reading"] }).notNull(),
+  testType: text("test_type", { enum: ["academic", "general"] }).notNull(),
+  score: integer("score").notNull(),
+  total: integer("total").notNull(),
+  seconds: integer("seconds").notNull(),
+  results: text("results", { mode: "json" }).$type<AnswerResult[]>().notNull(),
+  createdAt: createdAt(),
+});
+export const planTasks = sqliteTable(
+  "plan_tasks",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: userId(),
+    date: text("date").notNull(),
+    title: text("title").notNull(),
+    skill: text("skill", { enum: SKILLS }).notNull(),
+    minutes: integer("minutes").notNull(),
+    href: text("href").notNull(),
+    done: integer("done", { mode: "boolean" }).notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("plan_tasks_user_date_idx").on(t.userId, t.date)],
+);
+export const examSessions = sqliteTable("exam_sessions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: userId(),
+  testType: text("test_type", { enum: ["academic", "general"] }).notNull(),
+  listeningKey: text("listening_key").notNull(),
+  readingKey: text("reading_key").notNull(),
+  task1Prompt: text("task1_prompt").notNull(),
+  task2Prompt: text("task2_prompt").notNull(),
+  startedAt: integer("started_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(unixepoch())`),
+  phaseStartedAt: integer("phase_started_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(unixepoch())`),
+  stage: integer("stage").notNull().default(0),
+  completed: integer("completed", { mode: "boolean" }).notNull().default(false),
+  listeningAttemptId: integer("listening_attempt_id"),
+  readingAttemptId: integer("reading_attempt_id"),
+  task1EntryId: integer("task1_entry_id"),
+  task2EntryId: integer("task2_entry_id"),
 });
 
 export type User = typeof users.$inferSelect;

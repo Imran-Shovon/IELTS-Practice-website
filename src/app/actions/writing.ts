@@ -5,31 +5,80 @@ import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { practiceTests, studySessions, users, writingEntries } from "@/db/schema";
+import {
+  practiceTests,
+  studySessions,
+  users,
+  writingEntries,
+} from "@/db/schema";
 import { verifySession } from "@/lib/dal";
 import { todayISO } from "@/lib/dates";
 import { countWords } from "@/lib/skills";
-import { AiError, aiEnabled, evaluateWriting, type WritingFeedback } from "@/lib/ai";
+import { AiError, evaluateWriting, type WritingFeedback } from "@/lib/ai";
+import { getAiConfig } from "@/lib/ai-config";
 import type { FormState } from "./study-log";
+import { validImageData } from "@/lib/uploads";
 
-const roundBand = (b: number) => Math.min(9, Math.max(0, Math.round(b * 2) / 2));
+const roundBand = (b: number) =>
+  Math.min(9, Math.max(0, Math.round(b * 2) / 2));
 
 const WritingSchema = z.object({
   taskType: z.enum(["task1", "task2"]),
+  revisionOf: z.coerce.number().int().min(0).optional(),
+  visualId: z.string().max(80).optional(),
+  visualImage: z
+    .string()
+    .refine(
+      (v) => !v || validImageData(v),
+      "Upload a PNG, JPEG or WebP under 700 KB",
+    )
+    .optional(),
   prompt: z.string().trim().min(10, "Add the question / prompt").max(5000),
   essay: z
     .string()
     .trim()
     .max(20000)
-    .refine((v) => countWords(v) >= 20, "Write at least 20 words before submitting"),
-  timeTakenSeconds: z.coerce.number().int().min(0).max(6 * 3600).optional(),
+    .refine(
+      (v) => countWords(v) >= 20,
+      "Write at least 20 words before submitting",
+    ),
+  timeTakenSeconds: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(6 * 3600)
+    .optional(),
 });
 
-export async function submitWriting(_state: FormState, formData: FormData): Promise<FormState> {
+export async function submitWriting(
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const { userId } = await verifySession();
   const parsed = WritingSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
-  const { taskType, prompt, essay, timeTakenSeconds } = parsed.data;
+  if (!parsed.success)
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  let { taskType, prompt, visualId, visualImage } = parsed.data;
+  const { essay, timeTakenSeconds, revisionOf } = parsed.data;
+  const owner = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { testType: true },
+  });
+  let testType = owner?.testType ?? "academic";
+  if (revisionOf) {
+    const parent = await db.query.writingEntries.findFirst({
+      where: and(
+        eq(writingEntries.id, revisionOf),
+        eq(writingEntries.userId, userId),
+      ),
+    });
+    if (!parent) return { error: "Original essay not found." };
+    taskType = parent.taskType;
+    prompt = parent.prompt;
+    testType = parent.testType;
+    visualId = parent.visualId ?? undefined;
+    visualImage = parent.visualImage ?? undefined;
+  }
   const date = todayISO();
 
   const [entry] = await db
@@ -38,6 +87,10 @@ export async function submitWriting(_state: FormState, formData: FormData): Prom
       userId,
       date,
       taskType,
+      testType,
+      revisionOf: revisionOf || null,
+      visualId: visualId || null,
+      visualImage: visualImage || null,
       prompt,
       essay,
       wordCount: countWords(essay),
@@ -57,14 +110,15 @@ export async function submitWriting(_state: FormState, formData: FormData): Prom
   }
 
   revalidatePath("/", "layout");
-  redirect(`/writing/${entry.id}`);
+  return { ok: true, savedId: entry.id };
 }
 
 export async function requestWritingFeedback(
   id: number,
 ): Promise<{ ok: true } | { error: string }> {
   const { userId } = await verifySession();
-  if (!aiEnabled()) return { error: "AI feedback is not configured." };
+  const ai = await getAiConfig(userId);
+  if (!ai) return { error: "AI feedback is off. Add an API key in Settings." };
 
   const entry = await db.query.writingEntries.findFirst({
     where: and(eq(writingEntries.id, id), eq(writingEntries.userId, userId)),
@@ -78,12 +132,16 @@ export async function requestWritingFeedback(
   });
 
   try {
-    const feedback: WritingFeedback = await evaluateWriting({
+    const feedback: WritingFeedback = await evaluateWriting(ai, {
       taskType: entry.taskType,
+      testType: entry.testType,
+      image: entry.visualImage,
       prompt: entry.prompt,
       essay: entry.essay,
       wordCount: entry.wordCount,
-      minutes: entry.timeTakenSeconds ? Math.round(entry.timeTakenSeconds / 60) : null,
+      minutes: entry.timeTakenSeconds
+        ? Math.round(entry.timeTakenSeconds / 60)
+        : null,
       targetBand: user?.targetBand ?? 7,
     });
     await db
@@ -110,7 +168,10 @@ export async function addWritingBandToTests(id: number) {
   if (!entry?.aiBand) return;
   const source = `Writing practice #${id} (${entry.taskType === "task1" ? "Task 1" : "Task 2"}, AI-graded)`;
   const exists = await db.query.practiceTests.findFirst({
-    where: and(eq(practiceTests.userId, userId), eq(practiceTests.source, source)),
+    where: and(
+      eq(practiceTests.userId, userId),
+      eq(practiceTests.source, source),
+    ),
     columns: { id: true },
   });
   if (!exists) {
@@ -118,7 +179,10 @@ export async function addWritingBandToTests(id: number) {
       userId,
       date: entry.date,
       skill: "writing",
+      scope: "exercise",
+      assessment: "ai_partial",
       band: entry.aiBand,
+      testType: entry.testType,
       source,
     });
   }

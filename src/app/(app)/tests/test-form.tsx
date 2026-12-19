@@ -42,7 +42,14 @@ export function TestForm({
     >
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="t-date">Date</Label>
-        <Input id="t-date" name="date" type="date" defaultValue={today} max={today} required />
+        <Input
+          id="t-date"
+          name="date"
+          type="date"
+          defaultValue={today}
+          max={today}
+          required
+        />
         <FieldError errors={fe?.date} />
       </div>
 
@@ -55,7 +62,9 @@ export function TestForm({
           onChange={(e) => setSkill(e.target.value as TestSkill)}
         >
           <option value="listening">Listening</option>
-          <option value="reading">Reading ({testType === "academic" ? "Academic" : "General"})</option>
+          <option value="reading">
+            Reading ({testType === "academic" ? "Academic" : "General"})
+          </option>
           <option value="writing">Writing</option>
           <option value="speaking">Speaking</option>
         </NativeSelect>
@@ -81,7 +90,9 @@ export function TestForm({
               Band{" "}
               <strong
                 className={
-                  preview != null && preview < targetBand ? "text-destructive" : undefined
+                  preview != null && preview < targetBand
+                    ? "text-destructive"
+                    : undefined
                 }
               >
                 {formatBand(preview)}
@@ -116,7 +127,12 @@ export function TestForm({
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="t-source">Source (optional)</Label>
-        <Input id="t-source" name="source" placeholder="e.g. Cambridge 18 Test 2" maxLength={500} />
+        <Input
+          id="t-source"
+          name="source"
+          placeholder="e.g. Cambridge 18 Test 2"
+          maxLength={500}
+        />
       </div>
 
       <div className="flex flex-col gap-1.5 sm:col-span-2">
@@ -129,6 +145,27 @@ export function TestForm({
         />
       </div>
 
+      <div className="flex items-center gap-3 sm:col-span-2">
+        <div className="flex-1">
+          <Label htmlFor="t-scope">Result covers</Label>
+          <NativeSelect id="t-scope" name="scope">
+            <option value="full">
+              Full section (both tasks for Writing; all parts for Speaking)
+            </option>
+            <option value="exercise">
+              Single task, part or short exercise
+            </option>
+          </NativeSelect>
+        </div>
+        <div className="flex-1">
+          <Label htmlFor="t-assessment">Assessed by</Label>
+          <NativeSelect id="t-assessment" name="assessment">
+            <option value="practice">Answer key / self-assessment</option>
+            <option value="teacher">Teacher or examiner</option>
+            <option value="ai_partial">AI / incomplete assessment</option>
+          </NativeSelect>
+        </div>
+      </div>
       <div className="flex items-center gap-3 sm:col-span-2">
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Add test"}

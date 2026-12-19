@@ -21,7 +21,14 @@ export function MistakeForm({ today }: { today: string }) {
     <form action={action} className="grid gap-4 sm:grid-cols-3">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="m-date">Date</Label>
-        <Input id="m-date" name="date" type="date" defaultValue={today} max={today} required />
+        <Input
+          id="m-date"
+          name="date"
+          type="date"
+          defaultValue={today}
+          max={today}
+          required
+        />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="m-skill">Skill</Label>
@@ -44,7 +51,12 @@ export function MistakeForm({ today }: { today: string }) {
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="m-type">Question type / area</Label>
-        <NativeSelect id="m-type" name="questionType" value={type} onChange={(e) => setType(e.target.value)}>
+        <NativeSelect
+          id="m-type"
+          name="questionType"
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+        >
           {types.map((t) => (
             <option key={t} value={t}>
               {t}
@@ -53,7 +65,13 @@ export function MistakeForm({ today }: { today: string }) {
           <option value="__other">Other…</option>
         </NativeSelect>
         {type === "__other" && (
-          <Input name="customType" placeholder="Type it" maxLength={80} required aria-label="Custom question type" />
+          <Input
+            name="customType"
+            placeholder="Type it"
+            maxLength={80}
+            required
+            aria-label="Custom question type"
+          />
         )}
         <FieldError errors={fe?.questionType} />
       </div>
@@ -67,6 +85,20 @@ export function MistakeForm({ today }: { today: string }) {
           maxLength={1000}
         />
         <FieldError errors={fe?.description} />
+      </div>
+      <div className="flex flex-col gap-1.5 sm:col-span-3">
+        <Label htmlFor="m-question">
+          Original question or practice instruction (optional)
+        </Label>
+        <Input id="m-question" name="question" maxLength={3000} />
+      </div>
+      <div className="flex flex-col gap-1.5 sm:col-span-3">
+        <Label htmlFor="m-yours">Your answer (optional)</Label>
+        <Input id="m-yours" name="yourAnswer" maxLength={3000} />
+      </div>
+      <div className="flex flex-col gap-1.5 sm:col-span-3">
+        <Label htmlFor="m-correct">Correct answer (optional)</Label>
+        <Input id="m-correct" name="correctAnswer" maxLength={3000} />
       </div>
       <div className="flex items-center gap-3 sm:col-span-3">
         <Button type="submit" disabled={pending}>

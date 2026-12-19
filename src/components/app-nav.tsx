@@ -13,7 +13,17 @@ const MOBILE_TABS: Item[] = [
   { href: "/vocabulary", label: "Words", icon: BookOpen },
   { href: "/more", label: "More", icon: Ellipsis },
 ];
-const MORE_ROUTES = ["/more", "/tests", "/log", "/mistakes", "/progress", "/settings"];
+const MORE_ROUTES = [
+  "/more",
+  "/practice",
+  "/exam",
+  "/plan",
+  "/tests",
+  "/log",
+  "/mistakes",
+  "/progress",
+  "/settings",
+];
 
 function matches(pathname: string | undefined, href: string) {
   if (pathname == null) return false;
@@ -39,7 +49,11 @@ export function SidebarLinks({ pathname }: { pathname?: string }) {
             </p>
           )}
           {group.items.map((item) => (
-            <SidebarLink key={item.href} item={item} active={matches(pathname, item.href)} />
+            <SidebarLink
+              key={item.href}
+              item={item}
+              active={matches(pathname, item.href)}
+            />
           ))}
         </div>
       ))}
@@ -52,20 +66,39 @@ export function SettingsLink() {
 }
 
 export function SettingsLinkPlain({ pathname }: { pathname?: string }) {
-  return <SidebarLink item={SETTINGS_ITEM} active={matches(pathname, SETTINGS_ITEM.href)} />;
+  return (
+    <SidebarLink
+      item={SETTINGS_ITEM}
+      active={matches(pathname, SETTINGS_ITEM.href)}
+    />
+  );
 }
 
-function SidebarLink({ item: { href, label, icon: Icon }, active }: { item: Item; active: boolean }) {
+function SidebarLink({
+  item: { href, label, icon: Icon },
+  active,
+}: {
+  item: Item;
+  active: boolean;
+}) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
         "group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
-        active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+        active &&
+          "bg-sidebar-accent font-medium text-sidebar-accent-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
       )}
     >
-      <Icon className={cn("size-[1.1rem] shrink-0", active ? "text-primary" : "text-muted-foreground/80 group-hover:text-foreground")} />
+      <Icon
+        className={cn(
+          "size-[1.1rem] shrink-0",
+          active
+            ? "text-primary"
+            : "text-muted-foreground/80 group-hover:text-foreground",
+        )}
+      />
       {label}
     </Link>
   );
@@ -95,7 +128,12 @@ export function MobileTabLinks({ pathname }: { pathname?: string }) {
                   active && "font-medium text-primary",
                 )}
               >
-                <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-colors", active && "bg-accent")}>
+                <span
+                  className={cn(
+                    "grid h-7 w-12 place-items-center rounded-full transition-colors",
+                    active && "bg-accent",
+                  )}
+                >
                   <Icon className="size-5" />
                 </span>
                 {label}

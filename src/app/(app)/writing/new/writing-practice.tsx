@@ -3,47 +3,92 @@
 import { useActionState, useEffect, useState } from "react";
 import { Pause, Play, RotateCcw, Shuffle } from "lucide-react";
 import { submitWriting } from "@/app/actions/writing";
-import { WRITING_TASK1, WRITING_TASK2, pickRandom } from "@/lib/prompts";
+import { WRITING_TASK2, pickRandom } from "@/lib/prompts";
+import { useRouter } from "next/navigation";
+import type { FormState } from "@/app/actions/study-log";
 import { countWords } from "@/lib/skills";
 import { formatClock, useStopwatch } from "@/lib/use-stopwatch";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldError, FormError } from "@/components/form";
+import { GENERAL_TASK1, VISUAL_TASKS } from "@/lib/writing-tasks";
+import { TaskVisual } from "@/components/task-visual";
+import { MAX_IMAGE_BYTES, readDataUrl } from "@/lib/uploads";
 
 type Task = "task1" | "task2";
 const LIMITS: Record<Task, { minutes: number; words: number }> = {
   task1: { minutes: 20, words: 150 },
   task2: { minutes: 40, words: 250 },
 };
-const DRAFT_KEY = "ielts-writing-draft";
 
-type Draft = { task: Task; prompt: string; essay: string; custom?: boolean };
-function loadDraft(): Draft | null {
+type Draft = {
+  task: Task;
+  prompt: string;
+  essay: string;
+  custom?: boolean;
+  visualId?: string | null;
+  visualImage?: string | null;
+};
+function loadDraft(key: string): Draft | null {
   try {
-    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
+    const d = JSON.parse(localStorage.getItem(key) ?? "null");
     return d?.essay && (d.task === "task1" || d.task === "task2") ? d : null;
   } catch {
     return null;
   }
 }
 
-export function WritingPractice({ aiOn }: { aiOn: boolean }) {
-  const [state, action, pending] = useActionState(submitWriting, undefined);
+export function WritingPractice({
+  aiOn,
+  userId,
+  testType,
+  original,
+}: {
+  aiOn: boolean;
+  userId: number;
+  testType: "academic" | "general";
+  original?: Draft & { id: number };
+}) {
+  const draftKey = `ielts-writing-${userId}-${testType}-${original?.id ?? "new"}`;
+  const router = useRouter();
+  const [state, action, pending] = useActionState(
+    async (_state: FormState, fd: FormData) => {
+      const result = await submitWriting(undefined, fd);
+      if (result?.savedId) {
+        try {
+          localStorage.removeItem(draftKey);
+        } catch {}
+        router.push(`/writing/${result.savedId}`);
+      }
+      return result;
+    },
+    undefined,
+  );
   // Rendered client-only (see page.tsx), so reading localStorage here is safe.
-  const [draft] = useState(loadDraft);
+  const [draft] = useState(() => loadDraft(draftKey) ?? original ?? null);
   const [task, setTask] = useState<Task>(draft?.task ?? "task2");
-  const [prompt, setPrompt] = useState(() => draft?.prompt ?? pickRandom(WRITING_TASK2));
+  const [prompt, setPrompt] = useState(
+    () => draft?.prompt ?? pickRandom(WRITING_TASK2),
+  );
   const [custom, setCustom] = useState(Boolean(draft?.custom));
   const [essay, setEssay] = useState(draft?.essay ?? "");
+  const [visualId, setVisualId] = useState(draft?.visualId ?? "");
+  const [visualImage, setVisualImage] = useState(draft?.visualImage ?? "");
+  const [uploadError, setUploadError] = useState("");
   const restored = Boolean(draft);
   const watch = useStopwatch();
 
   // Autosave draft
   useEffect(() => {
     if (!essay) return;
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ task, prompt, essay, custom }));
-  }, [task, prompt, essay, custom]);
+    try {
+      localStorage.setItem(
+        draftKey,
+        JSON.stringify({ task, prompt, essay, custom, visualId, visualImage }),
+      );
+    } catch {}
+  }, [task, prompt, essay, custom, visualId, visualImage, draftKey]);
 
   const words = countWords(essay);
   const limit = LIMITS[task];
@@ -51,7 +96,21 @@ export function WritingPractice({ aiOn }: { aiOn: boolean }) {
 
   const newPrompt = (t: Task = task) => {
     setCustom(false);
-    setPrompt(pickRandom(t === "task1" ? WRITING_TASK1 : WRITING_TASK2, prompt));
+    setVisualImage("");
+    setVisualId("");
+    if (t === "task1" && testType === "academic") {
+      const next = pickRandom(
+        VISUAL_TASKS.map((item) => item.prompt),
+        prompt,
+      );
+      const selected =
+        VISUAL_TASKS.find((item) => item.prompt === next) ?? VISUAL_TASKS[0];
+      setPrompt(selected.prompt);
+      setVisualId(selected.id);
+    } else
+      setPrompt(
+        pickRandom(t === "task1" ? GENERAL_TASK1 : WRITING_TASK2, prompt),
+      );
   };
 
   const switchTask = (t: Task) => {
@@ -63,12 +122,20 @@ export function WritingPractice({ aiOn }: { aiOn: boolean }) {
     <form
       action={(fd) => {
         watch.pause();
-        localStorage.removeItem(DRAFT_KEY);
         return action(fd);
       }}
       className="flex flex-col gap-4"
     >
       <input type="hidden" name="taskType" value={task} />
+      <input type="hidden" name="revisionOf" value={original?.id ?? 0} />
+      <input type="hidden" name="visualId" value={visualId} />
+      <input type="hidden" name="visualImage" value={visualImage} />
+      {original && (
+        <p className="rounded-lg bg-accent p-3 text-sm">
+          Revising essay #{original.id}. Keep the same question and address your
+          previous feedback. Your original stays saved.
+        </p>
+      )}
       <input type="hidden" name="timeTakenSeconds" value={watch.seconds} />
 
       <Card>
@@ -79,11 +146,14 @@ export function WritingPractice({ aiOn }: { aiOn: boolean }) {
                 <button
                   key={t}
                   type="button"
+                  disabled={Boolean(original)}
                   onClick={() => switchTask(t)}
                   aria-pressed={task === t}
                   className={cn(
                     "rounded-md px-3 py-1 text-sm",
-                    task === t ? "bg-background font-medium shadow-sm" : "text-muted-foreground",
+                    task === t
+                      ? "bg-background font-medium shadow-sm"
+                      : "text-muted-foreground",
                   )}
                 >
                   {t === "task1" ? "Task 1 (20 min)" : "Task 2 (40 min)"}
@@ -91,7 +161,13 @@ export function WritingPractice({ aiOn }: { aiOn: boolean }) {
               ))}
             </div>
             <div className="flex gap-1">
-              <Button type="button" variant="ghost" size="sm" onClick={() => newPrompt()}>
+              <Button
+                type="button"
+                disabled={Boolean(original)}
+                variant="ghost"
+                size="sm"
+                onClick={() => newPrompt()}
+              >
                 <Shuffle />
                 New question
               </Button>
@@ -99,9 +175,12 @@ export function WritingPractice({ aiOn }: { aiOn: boolean }) {
                 type="button"
                 variant="ghost"
                 size="sm"
+                disabled={Boolean(original)}
                 onClick={() => {
                   setCustom(true);
                   setPrompt("");
+                  setVisualId("");
+                  setVisualImage("");
                 }}
               >
                 Use my own
@@ -111,14 +190,17 @@ export function WritingPractice({ aiOn }: { aiOn: boolean }) {
         </CardHeader>
         <CardContent>
           {restored && (
-            <p className="mb-2 text-xs text-muted-foreground">Your unsaved draft was restored.</p>
+            <p className="mb-2 text-xs text-muted-foreground">
+              Your unsaved draft was restored.
+            </p>
           )}
           {custom ? (
             <textarea
               name="prompt"
+              readOnly={Boolean(original)}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Paste the question from your book (for Task 1, describe the chart's data in words)…"
+              placeholder="Paste your question. For Academic Task 1 you can attach the source visual below."
               rows={5}
               className="w-full rounded-lg border border-input bg-card p-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
@@ -129,6 +211,74 @@ export function WritingPractice({ aiOn }: { aiOn: boolean }) {
             </>
           )}
           <FieldError errors={state?.fieldErrors?.prompt} />
+          {task === "task1" && testType === "academic" && !original && (
+            <div className="mt-4 space-y-3">
+              <label className="block text-sm font-medium">
+                Visual type
+                <select
+                  aria-label="Visual type"
+                  value={visualId}
+                  onChange={(e) => {
+                    const selected = VISUAL_TASKS.find(
+                      (t) => t.id === e.target.value,
+                    );
+                    if (selected) {
+                      setVisualId(selected.id);
+                      setVisualImage("");
+                      setPrompt(selected.prompt);
+                      setCustom(false);
+                    }
+                  }}
+                  className="mt-2 block w-full rounded-lg border bg-background p-2"
+                >
+                  <option value="">Custom visual</option>
+                  {VISUAL_TASKS.map((v) => (
+                    <option value={v.id} key={v.id}>
+                      {v.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm">
+                Upload your chart, map or diagram (PNG/JPEG/WebP, up to 700 KB)
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="mt-2 block w-full"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (
+                      file.size > MAX_IMAGE_BYTES ||
+                      !["image/png", "image/jpeg", "image/webp"].includes(
+                        file.type,
+                      )
+                    ) {
+                      setUploadError(
+                        "Choose a PNG, JPEG or WebP under 700 KB.",
+                      );
+                      return;
+                    }
+                    try {
+                      setVisualImage(await readDataUrl(file));
+                      setVisualId("");
+                      if (!custom)
+                        setPrompt(
+                          "The visual below shows information for Academic Writing Task 1. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
+                        );
+                      setCustom(true);
+                      setUploadError("");
+                    } catch {
+                      setUploadError("Could not read the image.");
+                    }
+                  }}
+                />
+              </label>
+              <FormError message={uploadError} />
+            </div>
+          )}
+          <TaskVisual id={visualId} image={visualImage} />
+          <FieldError errors={state?.fieldErrors?.visualImage} />
         </CardContent>
       </Card>
 
@@ -144,22 +294,46 @@ export function WritingPractice({ aiOn }: { aiOn: boolean }) {
             {formatClock(remaining)}
           </span>
           {watch.running ? (
-            <Button type="button" size="icon-sm" variant="outline" onClick={watch.pause} aria-label="Pause timer">
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="outline"
+              onClick={watch.pause}
+              aria-label="Pause timer"
+            >
               <Pause />
             </Button>
           ) : (
-            <Button type="button" size="sm" variant="outline" onClick={watch.start}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={watch.start}
+            >
               <Play />
               {watch.seconds ? "Resume" : "Start timer"}
             </Button>
           )}
           {watch.seconds > 0 && (
-            <Button type="button" size="icon-sm" variant="ghost" onClick={watch.reset} aria-label="Reset timer">
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              onClick={watch.reset}
+              aria-label="Reset timer"
+            >
               <RotateCcw />
             </Button>
           )}
         </div>
-        <span className={cn("text-sm", words < limit.words ? "text-muted-foreground" : "font-medium text-emerald-700")}>
+        <span
+          className={cn(
+            "text-sm",
+            words < limit.words
+              ? "text-muted-foreground"
+              : "font-medium text-success",
+          )}
+        >
           {words} / {limit.words} words
         </span>
       </div>

@@ -1,8 +1,15 @@
 import { CheckCircle2, CircleArrowUp, PlusCircle } from "lucide-react";
 import { formatBand } from "@/lib/band";
 import { cn } from "@/lib/utils";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { CorrectionTools, SavePhrase } from "./feedback-tools";
 
 type Criterion = { band: number; comment: string };
 
@@ -32,12 +39,14 @@ export function FeedbackView({
   targetBand,
   addToTests,
   note,
+  skill = "writing",
 }: {
   feedback: FeedbackShape;
   band: number | null;
   targetBand: number;
   addToTests?: () => Promise<void>;
   note?: string;
+  skill?: "writing" | "speaking";
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -61,7 +70,10 @@ export function FeedbackView({
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {Object.entries(feedback.criteria).map(([key, c]) => (
-            <div key={key} className="flex gap-3 border-t pt-3 first:border-t-0 first:pt-0">
+            <div
+              key={key}
+              className="flex gap-3 border-t pt-3 first:border-t-0 first:pt-0"
+            >
               <span
                 className={cn(
                   "w-10 shrink-0 text-lg font-semibold",
@@ -93,8 +105,17 @@ export function FeedbackView({
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <ListCard title="Strengths" icon={<CheckCircle2 className="size-4 text-emerald-600" />} items={feedback.strengths} />
-        <ListCard title="How to improve" icon={<CircleArrowUp className="size-4 text-amber-600" />} items={feedback.improvements} ordered />
+        <ListCard
+          title="Strengths"
+          icon={<CheckCircle2 className="size-4 text-success" />}
+          items={feedback.strengths}
+        />
+        <ListCard
+          title="How to improve"
+          icon={<CircleArrowUp className="size-4 text-warning" />}
+          items={feedback.improvements}
+          ordered
+        />
       </div>
 
       {feedback.corrections.length > 0 && (
@@ -105,10 +126,23 @@ export function FeedbackView({
           <CardContent>
             <ul className="flex flex-col gap-3 text-sm">
               {feedback.corrections.map((c, i) => (
-                <li key={i} className="border-t pt-3 first:border-t-0 first:pt-0">
-                  <p className="text-muted-foreground line-through decoration-destructive/60">{c.original}</p>
+                <li
+                  key={i}
+                  className="border-t pt-3 first:border-t-0 first:pt-0"
+                >
+                  <p className="text-muted-foreground line-through decoration-destructive/60">
+                    {c.original}
+                  </p>
                   <p className="font-medium">{c.corrected}</p>
-                  <p className="text-xs text-muted-foreground">{c.explanation}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {c.explanation}
+                  </p>
+                  <CorrectionTools
+                    skill={skill}
+                    original={c.original}
+                    corrected={c.corrected}
+                    explanation={c.explanation}
+                  />
                 </li>
               ))}
             </ul>
@@ -116,23 +150,28 @@ export function FeedbackView({
         </Card>
       )}
 
-      {feedback.vocabularyUpgrades && feedback.vocabularyUpgrades.length > 0 && (
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Vocabulary upgrades</CardTitle>
-            <CardDescription>Add the useful ones to your Vocabulary list.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="grid gap-2 text-sm sm:grid-cols-2">
-              {feedback.vocabularyUpgrades.map((v, i) => (
-                <li key={i}>
-                  <span className="text-muted-foreground">{v.instead}</span> → <strong>{v.use}</strong>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
+      {feedback.vocabularyUpgrades &&
+        feedback.vocabularyUpgrades.length > 0 && (
+          <Card size="sm">
+            <CardHeader>
+              <CardTitle>Vocabulary upgrades</CardTitle>
+              <CardDescription>
+                Add the useful ones to your Vocabulary list.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ul className="grid gap-2 text-sm sm:grid-cols-2">
+                {feedback.vocabularyUpgrades.map((v, i) => (
+                  <li key={i}>
+                    <span className="text-muted-foreground">{v.instead}</span> →{" "}
+                    <strong>{v.use}</strong>
+                    <SavePhrase phrase={v.use} />
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
 
       {feedback.usefulPhrases && feedback.usefulPhrases.length > 0 && (
         <Card size="sm">
@@ -142,7 +181,10 @@ export function FeedbackView({
           <CardContent>
             <ul className="list-disc space-y-1 pl-5 text-sm">
               {feedback.usefulPhrases.map((p, i) => (
-                <li key={i}>{p}</li>
+                <li key={i}>
+                  {p}
+                  <SavePhrase phrase={p} />
+                </li>
               ))}
             </ul>
           </CardContent>
@@ -153,10 +195,14 @@ export function FeedbackView({
         <Card size="sm">
           <CardHeader>
             <CardTitle>A stronger answer</CardTitle>
-            <CardDescription>Same ideas, higher-band language. Read it aloud, then try again.</CardDescription>
+            <CardDescription>
+              Same ideas, higher-band language. Read it aloud, then try again.
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-sm whitespace-pre-wrap">{feedback.improvedAnswer}</p>
+            <p className="text-sm whitespace-pre-wrap">
+              {feedback.improvedAnswer}
+            </p>
           </CardContent>
         </Card>
       )}
@@ -185,7 +231,12 @@ function ListCard({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <List className={cn("space-y-1.5 pl-5 text-sm", ordered ? "list-decimal" : "list-disc")}>
+        <List
+          className={cn(
+            "space-y-1.5 pl-5 text-sm",
+            ordered ? "list-decimal" : "list-disc",
+          )}
+        >
           {items.map((s, i) => (
             <li key={i}>{s}</li>
           ))}
@@ -200,9 +251,15 @@ export function AiDisabledNote() {
     <div className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
       <p className="font-medium text-foreground">AI feedback is off</p>
       <p className="mt-1">
-        Add <code className="rounded bg-muted px-1">ANTHROPIC_API_KEY=…</code> to{" "}
-        <code className="rounded bg-muted px-1">.env.local</code> and restart the server to get an
-        examiner-style band estimate and corrections. Meanwhile, self-check against the official band
+        Add an API key in{" "}
+        <a
+          href="/settings#ai"
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Settings
+        </a>{" "}
+        (Google Gemini has a free tier) to get an examiner-style band estimate
+        and corrections. Meanwhile, self-check against the official band
         descriptors and log your band in Practice Tests.
       </p>
     </div>

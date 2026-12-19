@@ -67,9 +67,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Mobile top bar */}
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b bg-background/85 px-4 py-2.5 backdrop-blur-lg md:hidden">
           <Brand />
-          <Suspense fallback={null}>
-            <ExamCountdown compact />
-          </Suspense>
+          <div className="flex items-center gap-3">
+            <div className="hidden sm:block">
+              <Suspense fallback={null}>
+                <ExamCountdown compact />
+              </Suspense>
+            </div>
+            <ThemeToggle />
+          </div>
         </header>
 
         <main id="main" className="flex-1 px-4 pt-5 pb-28 md:px-10 md:pt-9 md:pb-12">

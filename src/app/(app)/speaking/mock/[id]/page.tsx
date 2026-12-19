@@ -1,3 +1,4 @@
+import { withPageSuspense } from "@/components/page-boundary";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,9 +8,14 @@ import { db } from "@/db";
 import { mockTests, type MockTurn } from "@/db/schema";
 import { getCurrentUser } from "@/lib/dal";
 import { formatClock, formatDate } from "@/lib/dates";
-import { aiEnabled, type MockFeedback } from "@/lib/ai";
+import type { MockFeedback } from "@/lib/ai";
+import { getAiConfig } from "@/lib/ai-config";
 import { cn } from "@/lib/utils";
-import { addMockBandToTests, deleteMockTest, requestMockFeedback } from "@/app/actions/mock-test";
+import {
+  addMockBandToTests,
+  deleteMockTest,
+  requestMockFeedback,
+} from "@/app/actions/mock-test";
 import { PageHeader } from "@/components/page-header";
 import { AutoFeedback } from "@/components/auto-feedback";
 import { AiDisabledNote, FeedbackView } from "@/components/feedback-view";
@@ -19,9 +25,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const metadata: Metadata = { title: "Mock test result" };
 
-const PART_TITLES = ["Introduction", "Part 1 — Interview", "Part 2 — Long turn", "Part 3 — Discussion"];
+const PART_TITLES = [
+  "Introduction",
+  "Part 1 — Interview",
+  "Part 2 — Long turn",
+  "Part 3 — Discussion",
+];
 
-export default async function MockResultPage({ params }: PageProps<"/speaking/mock/[id]">) {
+async function MockResultPage({ params }: PageProps<"/speaking/mock/[id]">) {
   const user = await getCurrentUser();
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
@@ -50,11 +61,17 @@ export default async function MockResultPage({ params }: PageProps<"/speaking/mo
         description={`${formatDate(test.date)} · ${formatClock(test.speakingSeconds)} of your speaking${finished ? "" : " · unfinished"}`}
       >
         <div className="flex items-center gap-1">
-          <Link href="/speaking/mock" className={buttonVariants({ variant: "outline" })}>
+          <Link
+            href="/speaking/mock"
+            className={buttonVariants({ variant: "outline" })}
+          >
             <Play />
             New mock test
           </Link>
-          <DeleteButton action={deleteMockTest.bind(null, test.id)} label="Delete test" />
+          <DeleteButton
+            action={deleteMockTest.bind(null, test.id)}
+            label="Delete test"
+          />
         </div>
       </PageHeader>
 
@@ -74,7 +91,9 @@ export default async function MockResultPage({ params }: PageProps<"/speaking/mo
                     key={j}
                     className={cn(
                       "max-w-[90%] rounded-2xl px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap",
-                      t.role === "examiner" ? "self-start bg-muted" : "self-end border",
+                      t.role === "examiner"
+                        ? "self-start bg-muted"
+                        : "self-end border",
                     )}
                   >
                     {t.text}
@@ -88,12 +107,14 @@ export default async function MockResultPage({ params }: PageProps<"/speaking/mo
         <div className="flex flex-col gap-4">
           {!finished ? (
             <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-              This test wasn&apos;t finished, so it can&apos;t be scored. Start a new mock test and complete all three
-              parts to get a band estimate.
+              This test wasn&apos;t finished, so it can&apos;t be scored. Start
+              a new mock test and complete all three parts to get a band
+              estimate.
             </div>
           ) : feedback ? (
             <>
               <FeedbackView
+                skill="speaking"
                 feedback={feedback}
                 band={test.aiBand}
                 targetBand={user.targetBand}
@@ -106,16 +127,24 @@ export default async function MockResultPage({ params }: PageProps<"/speaking/mo
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3 text-sm">
                   {(["part1", "part2", "part3"] as const).map((k, i) => (
-                    <div key={k} className="border-t pt-3 first:border-t-0 first:pt-0">
+                    <div
+                      key={k}
+                      className="border-t pt-3 first:border-t-0 first:pt-0"
+                    >
                       <p className="font-medium">Part {i + 1}</p>
-                      <p className="text-muted-foreground">{feedback.partComments[k]}</p>
+                      <p className="text-muted-foreground">
+                        {feedback.partComments[k]}
+                      </p>
                     </div>
                   ))}
                 </CardContent>
               </Card>
             </>
-          ) : aiEnabled() ? (
-            <AutoFeedback action={requestMockFeedback.bind(null, test.id)} what="test" />
+          ) : (await getAiConfig(user.id)) ? (
+            <AutoFeedback
+              action={requestMockFeedback.bind(null, test.id)}
+              what="test"
+            />
           ) : (
             <AiDisabledNote />
           )}
@@ -124,3 +153,5 @@ export default async function MockResultPage({ params }: PageProps<"/speaking/mo
     </>
   );
 }
+
+export default withPageSuspense(MockResultPage);

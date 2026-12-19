@@ -8,7 +8,12 @@ import { SKILLS, studySessions } from "@/db/schema";
 import { verifySession } from "@/lib/dal";
 
 export type FormState =
-  | { ok?: boolean; error?: string; fieldErrors?: Record<string, string[] | undefined> }
+  | {
+      ok?: boolean;
+      savedId?: number;
+      error?: string;
+      fieldErrors?: Record<string, string[] | undefined>;
+    }
   | undefined;
 
 const optionalText = z

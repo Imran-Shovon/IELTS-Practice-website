@@ -9,15 +9,15 @@ export const SKILL_LABELS: Record<Skill, string> = {
 };
 
 /**
- * One fixed colour per skill (validated categorical palette, slots 1–5, in order).
+ * One theme-aware colour per skill, with a stable hue in both appearances.
  * Used for chart series and the dot on skill chips, so identity matches everywhere.
  */
 export const SKILL_COLORS: Record<Skill, string> = {
-  listening: "#257de0",
-  reading: "#f47230",
-  writing: "#00b894",
-  speaking: "#f2a600",
-  vocabulary: "#ee7fac",
+  listening: "var(--skill-listening)",
+  reading: "var(--skill-reading)",
+  writing: "var(--skill-writing)",
+  speaking: "var(--skill-speaking)",
+  vocabulary: "var(--skill-vocabulary)",
 };
 
 export function formatMinutes(min: number) {

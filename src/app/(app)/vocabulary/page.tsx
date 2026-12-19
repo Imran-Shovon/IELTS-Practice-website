@@ -117,7 +117,7 @@ export default async function VocabularyPage({ searchParams }: PageProps<"/vocab
                     ) : (
                       <>Next: {formatDate(w.nextReviewAt)}</>
                     )}
-                    {w.intervalDays >= LEARNED_INTERVAL && <span className="block text-emerald-700">Learned</span>}
+                    {w.intervalDays >= LEARNED_INTERVAL && <span className="block text-success">Learned</span>}
                   </span>
                   <DeleteButton action={deleteWord.bind(null, w.id)} label={`Delete "${w.word}"`} />
                 </li>

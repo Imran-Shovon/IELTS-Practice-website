@@ -1,5 +1,6 @@
 import { BookOpen, ChartLine, Mic, PenLine } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const FEATURES = [
   { icon: Mic, title: "Mock speaking tests", text: "An AI examiner runs Parts 1–3 out loud and grades the transcript." },
@@ -11,7 +12,7 @@ const FEATURES = [
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <main className="grid flex-1 lg:grid-cols-[1.05fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-gradient-to-br from-[oklch(0.52_0.2_280)] to-[oklch(0.38_0.18_300)] p-12 text-white lg:flex lg:flex-col lg:justify-between">
+      <section className="relative hidden overflow-hidden bg-gradient-to-br from-[var(--hero-from)] to-[var(--hero-to)] p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div aria-hidden className="pointer-events-none absolute -top-32 -left-24 size-96 rounded-full bg-white/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -right-20 -bottom-40 size-[28rem] rounded-full bg-black/10 blur-3xl" />
         <p className="relative flex items-center gap-2.5 text-lg font-semibold">
@@ -37,7 +38,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <p className="relative text-xs opacity-70">Built for steady daily practice toward your target band.</p>
       </section>
 
-      <section className="flex items-center justify-center p-5 sm:p-10">
+      <section className="relative flex items-center justify-center px-5 pt-24 pb-10 sm:px-10">
+        <div className="absolute top-5 right-5 sm:top-6 sm:right-6">
+          <ThemeToggle />
+        </div>
         <div className="w-full max-w-sm">
           <Brand className="mb-8 lg:hidden" href="/login" />
           {children}

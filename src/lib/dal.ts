@@ -15,12 +15,12 @@ export const verifySession = cache(async () => {
   return session;
 });
 
-/** Returns the logged-in user (without password hash). */
+/** Returns the logged-in user (without password hash or the encrypted AI key). */
 export const getCurrentUser = cache(async () => {
   const { userId } = await verifySession();
   const user = await db.query.users.findFirst({
     where: eq(users.id, userId),
-    columns: { passwordHash: false },
+    columns: { passwordHash: false, aiKey: false },
   });
   if (!user) redirect("/login");
   return user;

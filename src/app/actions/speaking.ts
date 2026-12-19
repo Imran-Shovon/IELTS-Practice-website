@@ -5,36 +5,86 @@ import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { practiceTests, speakingEntries, studySessions, users } from "@/db/schema";
+import {
+  practiceTests,
+  speakingEntries,
+  studySessions,
+  users,
+} from "@/db/schema";
 import { verifySession } from "@/lib/dal";
 import { todayISO } from "@/lib/dates";
 import { countWords } from "@/lib/skills";
-import { AiError, aiEnabled, evaluateSpeaking, type SpeakingFeedback } from "@/lib/ai";
+import { AiError, evaluateSpeaking, type SpeakingFeedback } from "@/lib/ai";
+import { getAiConfig } from "@/lib/ai-config";
 import type { FormState } from "./study-log";
+import { MAX_AUDIO_BYTES } from "@/lib/uploads";
 
-const roundBand = (b: number) => Math.min(9, Math.max(0, Math.round(b * 2) / 2));
+const roundBand = (b: number) =>
+  Math.min(9, Math.max(0, Math.round(b * 2) / 2));
 
 const SpeakingSchema = z.object({
   part: z.coerce.number().int().min(1).max(3),
+  retryOf: z.coerce.number().int().min(0).optional(),
   question: z.string().trim().min(5).max(2000),
   transcript: z
     .string()
     .trim()
     .max(20000)
-    .refine((v) => countWords(v) >= 5, "The transcript is empty — record or type your answer first"),
+    .refine(
+      (v) => countWords(v) >= 5,
+      "The transcript is empty — record or type your answer first",
+    ),
   durationSeconds: z.coerce.number().int().min(0).max(3600).optional(),
 });
 
-export async function submitSpeaking(_state: FormState, formData: FormData): Promise<FormState> {
+export async function submitSpeaking(
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const { userId } = await verifySession();
   const parsed = SpeakingSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
-  const { part, question, transcript, durationSeconds } = parsed.data;
+  if (!parsed.success)
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  let { part, question } = parsed.data;
+  const { transcript, durationSeconds, retryOf } = parsed.data;
+  if (retryOf) {
+    const parent = await db.query.speakingEntries.findFirst({
+      where: and(
+        eq(speakingEntries.id, retryOf),
+        eq(speakingEntries.userId, userId),
+      ),
+    });
+    if (!parent) return { error: "Original speaking answer not found." };
+    part = parent.part;
+    question = parent.question;
+  }
+  const file = formData.get("audio");
+  let audioUrl: string | null = null;
+  if (file instanceof File && file.size) {
+    if (
+      file.size > MAX_AUDIO_BYTES ||
+      !/^audio\/(webm|ogg|mp4|mpeg|wav)(;.*)?$/.test(file.type)
+    )
+      return {
+        error:
+          "Recording must be supported audio under 2.5 MB. Download it or submit the transcript without audio.",
+      };
+    audioUrl = `data:${file.type.split(";")[0]};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
+  }
   const date = todayISO();
 
   const [entry] = await db
     .insert(speakingEntries)
-    .values({ userId, date, part, question, transcript, durationSeconds: durationSeconds || null })
+    .values({
+      userId,
+      date,
+      part,
+      question,
+      transcript,
+      durationSeconds: durationSeconds || null,
+      audioUrl,
+      retryOf: retryOf || null,
+    })
     .returning({ id: speakingEntries.id });
 
   if (durationSeconds && durationSeconds >= 30) {
@@ -55,7 +105,8 @@ export async function requestSpeakingFeedback(
   id: number,
 ): Promise<{ ok: true } | { error: string }> {
   const { userId } = await verifySession();
-  if (!aiEnabled()) return { error: "AI feedback is not configured." };
+  const ai = await getAiConfig(userId);
+  if (!ai) return { error: "AI feedback is off. Add an API key in Settings." };
 
   const entry = await db.query.speakingEntries.findFirst({
     where: and(eq(speakingEntries.id, id), eq(speakingEntries.userId, userId)),
@@ -69,7 +120,7 @@ export async function requestSpeakingFeedback(
   });
 
   try {
-    const feedback: SpeakingFeedback = await evaluateSpeaking({
+    const feedback: SpeakingFeedback = await evaluateSpeaking(ai, {
       part: entry.part,
       question: entry.question,
       transcript: entry.transcript,
@@ -99,7 +150,10 @@ export async function addSpeakingBandToTests(id: number) {
   if (!entry?.aiBand) return;
   const source = `Speaking practice #${id} (Part ${entry.part}, AI-graded)`;
   const exists = await db.query.practiceTests.findFirst({
-    where: and(eq(practiceTests.userId, userId), eq(practiceTests.source, source)),
+    where: and(
+      eq(practiceTests.userId, userId),
+      eq(practiceTests.source, source),
+    ),
     columns: { id: true },
   });
   if (!exists) {
@@ -108,6 +162,8 @@ export async function addSpeakingBandToTests(id: number) {
       date: entry.date,
       skill: "speaking",
       band: entry.aiBand,
+      scope: "exercise",
+      assessment: "ai_partial",
       source,
       notes: "Estimated from transcript (pronunciation not assessed)",
     });

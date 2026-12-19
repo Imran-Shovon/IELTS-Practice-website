@@ -1,3 +1,4 @@
+import { withPageSuspense } from "@/components/page-boundary";
 import Link from "next/link";
 import { and, desc, eq, gte, lte, max, sql } from "drizzle-orm";
 import {
@@ -17,14 +18,36 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { db } from "@/db";
-import { mistakes, mockTests, practiceTests, studySessions, vocabulary } from "@/db/schema";
+import {
+  mistakes,
+  mockTests,
+  planTasks,
+  practiceTests,
+  studySessions,
+  vocabulary,
+} from "@/db/schema";
+import { readinessBySkill } from "@/lib/readiness";
 import { getCurrentUser } from "@/lib/dal";
-import { addDays, currentHour, currentStreak, daysBetween, formatDate, todayISO, weekdayShort } from "@/lib/dates";
+import {
+  addDays,
+  currentHour,
+  currentStreak,
+  daysBetween,
+  formatDate,
+  todayISO,
+  weekdayShort,
+} from "@/lib/dates";
 import { formatBand, overallBand } from "@/lib/band";
 import { SKILL_COLORS, SKILL_LABELS, formatMinutes } from "@/lib/skills";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 const TEST_SKILLS = ["listening", "reading", "writing", "speaking"] as const;
 type TestSkill = (typeof TEST_SKILLS)[number];
@@ -36,35 +59,65 @@ const SKILL_ICON: Record<TestSkill, LucideIcon> = {
   speaking: Mic,
 };
 const SKILL_HOME: Record<TestSkill, string> = {
-  listening: "/tests",
-  reading: "/tests",
+  listening: "/practice",
+  reading: "/practice",
   writing: "/writing",
   speaking: "/speaking",
 };
 
-type Task = { icon: LucideIcon; color?: string; title: string; detail: string; href: string; cta: string };
+type Task = {
+  icon: LucideIcon;
+  color?: string;
+  title: string;
+  detail: string;
+  href: string;
+  cta: string;
+};
 
-export default async function TodayPage() {
+async function TodayPage() {
   const user = await getCurrentUser();
   const today = todayISO();
   const weekStart = addDays(today, -6);
 
-  const [dayRows, studyDates, latestTests, dueRow, openMistakesRow, lastMockRow] = await Promise.all([
+  const [
+    dayRows,
+    studyDates,
+    latestTests,
+    dueRow,
+    openMistakesRow,
+    lastMockRow,
+  ] = await Promise.all([
     db
-      .select({ date: studySessions.date, minutes: sql<number>`sum(${studySessions.minutes})` })
+      .select({
+        date: studySessions.date,
+        minutes: sql<number>`sum(${studySessions.minutes})`,
+      })
       .from(studySessions)
-      .where(and(eq(studySessions.userId, user.id), gte(studySessions.date, weekStart)))
+      .where(
+        and(
+          eq(studySessions.userId, user.id),
+          gte(studySessions.date, weekStart),
+        ),
+      )
       .groupBy(studySessions.date),
-    db.selectDistinct({ date: studySessions.date }).from(studySessions).where(eq(studySessions.userId, user.id)),
     db
-      .select({ skill: practiceTests.skill, band: practiceTests.band })
+      .selectDistinct({ date: studySessions.date })
+      .from(studySessions)
+      .where(eq(studySessions.userId, user.id)),
+    db
+      .select()
       .from(practiceTests)
       .where(eq(practiceTests.userId, user.id))
       .orderBy(desc(practiceTests.date), desc(practiceTests.id)),
     db
       .select({ n: sql<number>`count(*)` })
       .from(vocabulary)
-      .where(and(eq(vocabulary.userId, user.id), lte(vocabulary.nextReviewAt, today))),
+      .where(
+        and(
+          eq(vocabulary.userId, user.id),
+          lte(vocabulary.nextReviewAt, today),
+        ),
+      ),
     db
       .select({ n: sql<number>`count(*)` })
       .from(mistakes)
@@ -72,7 +125,9 @@ export default async function TodayPage() {
     db
       .select({ date: max(mockTests.date) })
       .from(mockTests)
-      .where(and(eq(mockTests.userId, user.id), eq(mockTests.status, "completed"))),
+      .where(
+        and(eq(mockTests.userId, user.id), eq(mockTests.status, "completed")),
+      ),
   ]);
 
   const minutesByDay = new Map(dayRows.map((r) => [r.date, Number(r.minutes)]));
@@ -82,17 +137,27 @@ export default async function TodayPage() {
   });
   const todayMinutes = minutesByDay.get(today) ?? 0;
   const weekMinutes = week.reduce((a, d) => a + d.minutes, 0);
-  const streak = currentStreak(studyDates.map((d) => d.date), today);
+  const streak = currentStreak(
+    studyDates.map((d) => d.date),
+    today,
+  );
   const daysLeft = user.examDate ? daysBetween(today, user.examDate) : null;
   const dueWords = Number(dueRow[0]?.n ?? 0);
   const openMistakes = Number(openMistakesRow[0]?.n ?? 0);
   const lastMock = lastMockRow[0]?.date ?? null;
   const goal = user.dailyGoalMinutes;
 
+  const readiness = readinessBySkill(latestTests, today, user.testType);
   const latest = Object.fromEntries(
-    TEST_SKILLS.map((s) => [s, latestTests.find((t) => t.skill === s)?.band ?? null]),
+    readiness.map((s) => [s.skill, s.band]),
   ) as Record<TestSkill, number | null>;
-  const known = TEST_SKILLS.map((s) => latest[s]).filter((b): b is number => b != null);
+  const todaysPlan = await db
+    .select()
+    .from(planTasks)
+    .where(and(eq(planTasks.userId, user.id), eq(planTasks.date, today)));
+  const known = TEST_SKILLS.map((s) => latest[s]).filter(
+    (b): b is number => b != null,
+  );
   const overall = known.length === 4 ? overallBand(known) : null;
 
   const tasks = planToday({
@@ -107,7 +172,14 @@ export default async function TodayPage() {
   });
 
   const hour = currentHour();
-  const greeting = hour < 5 ? "Burning the midnight oil" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const greeting =
+    hour < 5
+      ? "Burning the midnight oil"
+      : hour < 12
+        ? "Good morning"
+        : hour < 17
+          ? "Good afternoon"
+          : "Good evening";
   const firstName = user.name.split(" ")[0];
   const isNew = studyDates.length === 0 && latestTests.length === 0;
 
@@ -115,11 +187,16 @@ export default async function TodayPage() {
     <div className="flex flex-col gap-6">
       {/* Hero */}
       <section className="grid gap-5 lg:grid-cols-3">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[oklch(0.52_0.2_280)] to-[oklch(0.42_0.19_298)] p-6 text-white shadow-lg shadow-[oklch(0.52_0.2_280)]/20 dark:shadow-none md:p-8 lg:col-span-2">
-          <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-white/10 blur-2xl" />
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[var(--hero-from)] to-[var(--hero-to)] p-6 text-white shadow-lg shadow-primary/20 dark:shadow-none md:p-8 lg:col-span-2">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-white/10 blur-2xl"
+          />
           <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col gap-2">
-              <p className="text-sm font-medium opacity-80">{formatDate(today)}</p>
+              <p className="text-sm font-medium opacity-80">
+                {formatDate(today)}
+              </p>
               <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
                 {greeting}, {firstName}
               </h1>
@@ -155,26 +232,55 @@ export default async function TodayPage() {
 
         <Card className="justify-between">
           <CardHeader>
-            <CardDescription>Estimated overall band</CardDescription>
+            <CardDescription>Recent full-test estimate</CardDescription>
             <div className="flex items-baseline gap-2">
-              <span className="text-5xl font-semibold tracking-tight tabular-nums">{formatBand(overall)}</span>
-              <span className="text-sm text-muted-foreground">/ target {formatBand(user.targetBand)}</span>
+              <span className="text-5xl font-semibold tracking-tight tabular-nums">
+                {formatBand(overall)}
+              </span>
+              <span className="text-sm text-muted-foreground">
+                / target {formatBand(user.targetBand)}
+              </span>
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <ul className="grid grid-cols-4 gap-2">
               {TEST_SKILLS.map((sk) => (
-                <li key={sk} className="rounded-xl bg-muted/70 px-2 py-2 text-center">
-                  <span className="block text-[0.7rem] font-medium text-muted-foreground" title={SKILL_LABELS[sk]}>
+                <li
+                  key={sk}
+                  className="rounded-xl bg-muted/70 px-2 py-2 text-center"
+                >
+                  <span
+                    className="block text-[0.7rem] font-medium text-muted-foreground"
+                    title={SKILL_LABELS[sk]}
+                  >
                     {SKILL_LABELS[sk][0]}
                   </span>
-                  <span className={cn("block text-sm font-semibold tabular-nums", latest[sk] != null && latest[sk]! < user.targetBand && "text-destructive")}>
+                  <span
+                    className={cn(
+                      "block text-sm font-semibold tabular-nums",
+                      latest[sk] != null &&
+                        latest[sk]! < user.targetBand &&
+                        "text-destructive",
+                    )}
+                  >
                     {formatBand(latest[sk])}
                   </span>
                 </li>
               ))}
             </ul>
             <BandScale value={overall} target={user.targetBand} />
+            <p className="text-xs text-muted-foreground">
+              Average of up to 3 full sections per skill in the last 30 days.
+              Short exercises and transcript-only AI scores are excluded.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {readiness
+                .map(
+                  (s) =>
+                    `${SKILL_LABELS[s.skill]}: ${s.count} result${s.count === 1 ? "" : "s"}${s.date ? `, latest ${formatDate(s.date)}` : ""}`,
+                )
+                .join(" · ")}
+            </p>
             <p className="text-sm text-muted-foreground">
               {overall == null
                 ? `Log a practice test in ${4 - known.length === 4 ? "all four skills" : `the remaining ${4 - known.length} skill${4 - known.length === 1 ? "" : "s"}`} to see your estimate.`
@@ -187,11 +293,46 @@ export default async function TodayPage() {
       </section>
 
       {/* Quick stats */}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4" aria-label="Key numbers">
-        <MiniStat icon={Flame} label="Streak" value={`${streak} day${streak === 1 ? "" : "s"}`} accent={streak > 0} />
-        <MiniStat icon={CalendarClock} label="Last 7 days" value={formatMinutes(weekMinutes)} />
-        <MiniStat icon={BookOpen} label="Words due" value={String(dueWords)} href={dueWords ? "/vocabulary/review" : "/vocabulary"} />
-        <MiniStat icon={TriangleAlert} label="Open mistakes" value={String(openMistakes)} href="/mistakes" />
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-5">
+        <div>
+          <h2 className="font-semibold">Your study plan</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {todaysPlan.length
+              ? `${todaysPlan.filter((t) => t.done).length}/${todaysPlan.length} tasks complete today. Next: ${todaysPlan.find((t) => !t.done)?.title ?? "All planned tasks complete"}`
+              : "Set your available time and plan the next seven days."}
+          </p>
+        </div>
+        <Link href="/plan" className={buttonVariants({ variant: "outline" })}>
+          Open weekly plan
+        </Link>
+      </section>
+      <section
+        className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4"
+        aria-label="Key numbers"
+      >
+        <MiniStat
+          icon={Flame}
+          label="Streak"
+          value={`${streak} day${streak === 1 ? "" : "s"}`}
+          accent={streak > 0}
+        />
+        <MiniStat
+          icon={CalendarClock}
+          label="Last 7 days"
+          value={formatMinutes(weekMinutes)}
+        />
+        <MiniStat
+          icon={BookOpen}
+          label="Words due"
+          value={String(dueWords)}
+          href={dueWords ? "/vocabulary/review" : "/vocabulary"}
+        />
+        <MiniStat
+          icon={TriangleAlert}
+          label="Open mistakes"
+          value={String(openMistakes)}
+          href="/mistakes"
+        />
       </section>
 
       <section className="grid gap-5 lg:grid-cols-3">
@@ -201,13 +342,16 @@ export default async function TodayPage() {
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="size-4 text-primary" /> Up next
             </CardTitle>
-            <CardDescription>Picked from your scores, reviews and today&apos;s goal.</CardDescription>
+            <CardDescription>
+              Picked from your scores, reviews and today&apos;s goal.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {tasks.length === 0 ? (
               <div className="flex items-center gap-3 rounded-xl bg-success/10 px-4 py-4 text-sm">
                 <CheckCircle2 className="size-5 text-success" />
-                You&apos;re all caught up for today. Rest well — consistency beats cramming.
+                You&apos;re all caught up for today. Rest well — consistency
+                beats cramming.
               </div>
             ) : (
               <ol className="flex flex-col gap-2">
@@ -222,13 +366,24 @@ export default async function TodayPage() {
                     >
                       <span
                         className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted"
-                        style={t.color ? { backgroundColor: `color-mix(in oklch, ${t.color} 16%, transparent)`, color: t.color } : undefined}
+                        style={
+                          t.color
+                            ? {
+                                backgroundColor: `color-mix(in oklch, ${t.color} 16%, transparent)`,
+                                color: t.color,
+                              }
+                            : undefined
+                        }
                       >
                         <t.icon className="size-5" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium">{t.title}</span>
-                        <span className="block text-xs text-muted-foreground">{t.detail}</span>
+                        <span className="block text-sm font-medium">
+                          {t.title}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {t.detail}
+                        </span>
                       </span>
                       <span className="hidden items-center gap-1 text-sm font-medium text-primary sm:flex">
                         {t.cta}
@@ -260,16 +415,27 @@ export default async function TodayPage() {
       {/* Skills */}
       <section aria-labelledby="skills-heading">
         <div className="mb-3 flex items-end justify-between">
-          <h2 id="skills-heading" className="text-lg font-semibold tracking-tight">
+          <h2
+            id="skills-heading"
+            className="text-lg font-semibold tracking-tight"
+          >
             Your skills
           </h2>
-          <Link href="/progress" className="text-sm font-medium text-primary hover:underline">
+          <Link
+            href="/progress"
+            className="text-sm font-medium text-primary hover:underline"
+          >
             See progress
           </Link>
         </div>
         <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
           {TEST_SKILLS.map((s) => (
-            <SkillCard key={s} skill={s} band={latest[s]} target={user.targetBand} />
+            <SkillCard
+              key={s}
+              skill={s}
+              band={latest[s]}
+              target={user.targetBand}
+            />
           ))}
         </div>
       </section>
@@ -278,21 +444,48 @@ export default async function TodayPage() {
         <Card>
           <CardHeader>
             <CardTitle>Set up in three steps</CardTitle>
-            <CardDescription>About five minutes, then the plan above adapts to you.</CardDescription>
+            <CardDescription>
+              About five minutes, then the plan above adapts to you.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ol className="grid gap-3 md:grid-cols-3">
               {[
-                { n: 1, title: "Set your exam date & goal", href: "/settings", cta: "Open settings" },
-                { n: 2, title: "Log a diagnostic test", href: "/tests", cta: "Log a test" },
-                { n: 3, title: "Log every session, even 15 min", href: "/log", cta: "Log study" },
+                {
+                  n: 1,
+                  title: "Set your exam date & goal",
+                  href: "/settings",
+                  cta: "Open settings",
+                },
+                {
+                  n: 2,
+                  title: "Log a diagnostic test",
+                  href: "/tests",
+                  cta: "Log a test",
+                },
+                {
+                  n: 3,
+                  title: "Log every session, even 15 min",
+                  href: "/log",
+                  cta: "Log study",
+                },
               ].map((s) => (
-                <li key={s.n} className="flex flex-col gap-3 rounded-xl bg-muted/60 p-4">
+                <li
+                  key={s.n}
+                  className="flex flex-col gap-3 rounded-xl bg-muted/60 p-4"
+                >
                   <span className="grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                     {s.n}
                   </span>
                   <p className="text-sm font-medium">{s.title}</p>
-                  <Link href={s.href} className={buttonVariants({ variant: "outline", size: "sm", className: "w-fit" })}>
+                  <Link
+                    href={s.href}
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "sm",
+                      className: "w-fit",
+                    })}
+                  >
                     {s.cta}
                   </Link>
                 </li>
@@ -318,7 +511,13 @@ function planToday(d: {
 }): Task[] {
   const tasks: Task[] = [];
   if (!d.hasExamDate) {
-    tasks.push({ icon: CalendarClock, title: "Set your exam date", detail: "Unlocks the countdown and pacing", href: "/settings", cta: "Set date" });
+    tasks.push({
+      icon: CalendarClock,
+      title: "Set your exam date",
+      detail: "Unlocks the countdown and pacing",
+      href: "/settings",
+      cta: "Set date",
+    });
   }
   if (d.dueWords > 0) {
     tasks.push({
@@ -338,14 +537,41 @@ function planToday(d: {
   const focus = missing ?? weakest;
   if (focus) {
     const band = d.latest[focus];
-    const why = band == null ? `No ${SKILL_LABELS[focus].toLowerCase()} score yet` : `Your weakest skill · ${band.toFixed(1)} → ${d.target.toFixed(1)}`;
-    const byskill: Record<TestSkill, Omit<Task, "detail" | "icon" | "color">> = {
-      listening: { title: "Do a Listening practice test", href: "/tests", cta: "Log score" },
-      reading: { title: "Do a Reading practice test", href: "/tests", cta: "Log score" },
-      writing: { title: "Write a Task 2 essay (40 min)", href: "/writing/new", cta: "Start" },
-      speaking: { title: "Take a mock speaking test", href: "/speaking/mock", cta: "Start" },
+    const why =
+      band == null
+        ? `No ${SKILL_LABELS[focus].toLowerCase()} score yet`
+        : `Your weakest skill · ${band.toFixed(1)} → ${d.target.toFixed(1)}`;
+    const byskill: Record<
+      TestSkill,
+      Omit<Task, "detail" | "icon" | "color">
+    > = {
+      listening: {
+        title: "Do a Listening practice test",
+        href: "/practice",
+        cta: "Practise",
+      },
+      reading: {
+        title: "Do a Reading practice test",
+        href: "/practice",
+        cta: "Practise",
+      },
+      writing: {
+        title: "Write a Task 2 essay (40 min)",
+        href: "/writing/new",
+        cta: "Start",
+      },
+      speaking: {
+        title: "Take a mock speaking test",
+        href: "/speaking/mock",
+        cta: "Start",
+      },
     };
-    tasks.push({ ...byskill[focus], icon: SKILL_ICON[focus], color: SKILL_COLORS[focus], detail: why });
+    tasks.push({
+      ...byskill[focus],
+      icon: SKILL_ICON[focus],
+      color: SKILL_COLORS[focus],
+      detail: why,
+    });
   }
 
   const mockStale = !d.lastMock || daysBetween(d.lastMock, d.today) >= 7;
@@ -354,7 +580,9 @@ function planToday(d: {
       icon: Mic,
       color: SKILL_COLORS.speaking,
       title: "Take a full mock speaking test",
-      detail: d.lastMock ? `Last one ${daysBetween(d.lastMock, d.today)} days ago · ~15 min` : "~15 min with the AI examiner",
+      detail: d.lastMock
+        ? `Last one ${daysBetween(d.lastMock, d.today)} days ago · ~15 min`
+        : "~15 min with the AI examiner",
       href: "/speaking/mock",
       cta: "Start",
     });
@@ -364,7 +592,7 @@ function planToday(d: {
       icon: TriangleAlert,
       title: `Revisit ${d.openMistakes} open mistake${d.openMistakes === 1 ? "" : "s"}`,
       detail: "Fixing patterns is the fastest band gain",
-      href: "/mistakes",
+      href: "/mistakes/review",
       cta: "Open",
     });
   }
@@ -385,9 +613,21 @@ function GoalRing({ minutes, goal }: { minutes: number; goal: number }) {
   const r = 52;
   const c = 2 * Math.PI * r;
   return (
-    <div className="relative grid size-36 shrink-0 place-items-center self-center" role="img" aria-label={`${minutes} of ${goal} minutes studied today`}>
+    <div
+      className="relative grid size-36 shrink-0 place-items-center self-center"
+      role="img"
+      aria-label={`${minutes} of ${goal} minutes studied today`}
+    >
       <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="10" />
+        <circle
+          cx="60"
+          cy="60"
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity="0.2"
+          strokeWidth="10"
+        />
         <circle
           cx="60"
           cy="60"
@@ -410,12 +650,21 @@ function GoalRing({ minutes, goal }: { minutes: number; goal: number }) {
 }
 
 /** 0–9 scale with a marker for the current band and a tick for the target. */
-function BandScale({ value, target }: { value: number | null; target: number }) {
+function BandScale({
+  value,
+  target,
+}: {
+  value: number | null;
+  target: number;
+}) {
   return (
     <div className="relative h-2.5 rounded-full bg-muted">
       {value != null && (
         <div
-          className={cn("absolute inset-y-0 left-0 rounded-full", value >= target ? "bg-success" : "bg-primary")}
+          className={cn(
+            "absolute inset-y-0 left-0 rounded-full",
+            value >= target ? "bg-success" : "bg-primary",
+          )}
           style={{ width: `${(value / 9) * 100}%` }}
         />
       )}
@@ -443,18 +692,29 @@ function MiniStat({
 }) {
   const body = (
     <>
-      <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground", accent && "bg-warning/15 text-warning")}>
+      <span
+        className={cn(
+          "grid size-9 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground",
+          accent && "bg-warning/15 text-warning",
+        )}
+      >
         <Icon className="size-[1.1rem]" />
       </span>
       <span className="min-w-0">
         <span className="block text-xs text-muted-foreground">{label}</span>
-        <span className="block truncate text-lg font-semibold tracking-tight tabular-nums">{value}</span>
+        <span className="block truncate text-lg font-semibold tracking-tight tabular-nums">
+          {value}
+        </span>
       </span>
     </>
   );
-  const cls = "flex items-center gap-3 rounded-2xl border bg-card p-3.5 shadow-xs md:p-4";
+  const cls =
+    "flex items-center gap-3 rounded-2xl border bg-card p-3.5 shadow-xs md:p-4";
   return href ? (
-    <Link href={href} className={cn(cls, "transition-colors hover:border-primary/40")}>
+    <Link
+      href={href}
+      className={cn(cls, "transition-colors hover:border-primary/40")}
+    >
       {body}
     </Link>
   ) : (
@@ -462,7 +722,15 @@ function MiniStat({
   );
 }
 
-function WeekBars({ days, goal, today }: { days: { date: string; minutes: number }[]; goal: number; today: string }) {
+function WeekBars({
+  days,
+  goal,
+  today,
+}: {
+  days: { date: string; minutes: number }[];
+  goal: number;
+  today: string;
+}) {
   const top = Math.max(goal, ...days.map((d) => d.minutes)) || 1;
   return (
     <div className="flex flex-col gap-2">
@@ -473,13 +741,25 @@ function WeekBars({ days, goal, today }: { days: { date: string; minutes: number
           style={{ bottom: `${(goal / top) * 100}%` }}
         />
         {days.map((d) => (
-          <div key={d.date} className="group relative flex h-full flex-1 items-end" title={`${weekdayShort(d.date)}: ${d.minutes} min`}>
+          <div
+            key={d.date}
+            className="group relative flex h-full flex-1 items-end"
+            title={`${weekdayShort(d.date)}: ${d.minutes} min`}
+          >
             <div
               className={cn(
                 "w-full rounded-md transition-colors",
-                d.minutes >= goal ? "bg-primary" : d.minutes > 0 ? "bg-primary/45 dark:bg-primary/65" : "bg-muted",
+                d.minutes >= goal
+                  ? "bg-primary"
+                  : d.minutes > 0
+                    ? "bg-primary/45 dark:bg-primary/65"
+                    : "bg-muted",
               )}
-              style={{ height: d.minutes ? `${Math.max(6, (d.minutes / top) * 100)}%` : "6px" }}
+              style={{
+                height: d.minutes
+                  ? `${Math.max(6, (d.minutes / top) * 100)}%`
+                  : "6px",
+              }}
             />
           </div>
         ))}
@@ -488,20 +768,32 @@ function WeekBars({ days, goal, today }: { days: { date: string; minutes: number
         {days.map((d) => (
           <span
             key={d.date}
-            className={cn("flex-1 text-center text-[0.7rem] text-muted-foreground", d.date === today && "font-semibold text-foreground")}
+            className={cn(
+              "flex-1 text-center text-[0.7rem] text-muted-foreground",
+              d.date === today && "font-semibold text-foreground",
+            )}
           >
             {weekdayShort(d.date).slice(0, 2)}
           </span>
         ))}
       </div>
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span className="inline-block w-4 border-t border-dashed border-muted-foreground/60" /> daily goal
+        <span className="inline-block w-4 border-t border-dashed border-muted-foreground/60" />{" "}
+        daily goal
       </p>
     </div>
   );
 }
 
-function SkillCard({ skill, band, target }: { skill: TestSkill; band: number | null; target: number }) {
+function SkillCard({
+  skill,
+  band,
+  target,
+}: {
+  skill: TestSkill;
+  band: number | null;
+  target: number;
+}) {
   const Icon = SKILL_ICON[skill];
   const gap = band == null ? null : band - target;
   return (
@@ -513,7 +805,10 @@ function SkillCard({ skill, band, target }: { skill: TestSkill; band: number | n
         <span className="flex items-center gap-2.5 text-sm font-medium">
           <span
             className="grid size-8 place-items-center rounded-lg"
-            style={{ backgroundColor: `color-mix(in oklch, ${SKILL_COLORS[skill]} 16%, transparent)`, color: SKILL_COLORS[skill] }}
+            style={{
+              backgroundColor: `color-mix(in oklch, ${SKILL_COLORS[skill]} 16%, transparent)`,
+              color: SKILL_COLORS[skill],
+            }}
           >
             <Icon className="size-4" />
           </span>
@@ -524,7 +819,9 @@ function SkillCard({ skill, band, target }: { skill: TestSkill; band: number | n
           <span
             className={cn(
               "rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
-              gap >= 0 ? "bg-success/12 text-success" : "bg-destructive/10 text-destructive",
+              gap >= 0
+                ? "bg-success/12 text-success"
+                : "bg-destructive/10 text-destructive",
             )}
           >
             {gap >= 0 ? "On target" : `${gap.toFixed(1)}`}
@@ -532,13 +829,20 @@ function SkillCard({ skill, band, target }: { skill: TestSkill; band: number | n
         )}
       </div>
       <div className="flex items-baseline gap-1.5">
-        <span className="text-3xl font-semibold tracking-tight tabular-nums">{formatBand(band)}</span>
-        <span className="hidden text-xs text-muted-foreground sm:inline">{band == null ? "no score yet" : "latest band"}</span>
+        <span className="text-3xl font-semibold tracking-tight tabular-nums">
+          {formatBand(band)}
+        </span>
+        <span className="hidden text-xs text-muted-foreground sm:inline">
+          {band == null ? "no score yet" : "latest band"}
+        </span>
       </div>
       <BandScale value={band} target={target} />
       <span className="flex items-center gap-1 text-xs font-medium text-primary opacity-80 group-hover:opacity-100">
-        {band == null ? "Add a score" : "Practise"} <ArrowRight className="size-3.5" />
+        {band == null ? "Add a score" : "Practise"}{" "}
+        <ArrowRight className="size-3.5" />
       </span>
     </Link>
   );
 }
+
+export default withPageSuspense(TodayPage);
