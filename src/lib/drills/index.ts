@@ -8,6 +8,9 @@ import { listeningS3 } from "./listening-s3";
 import { listeningS4 } from "./listening-s4";
 import { readingA } from "./reading-a";
 import { readingB } from "./reading-b";
+import { readingP1 } from "./reading-p1";
+import { readingP2 } from "./reading-p2";
+import { readingP3 } from "./reading-p3";
 
 function interleave(...lists: Exercise[][]): Exercise[] {
   const out: Exercise[] = [];
@@ -25,6 +28,8 @@ export const DRILL_BANK: Exercise[] = [
   ...interleave(listeningS1, listeningS2, listeningS3, listeningS4),
   ...starterListening,
   ...interleave(listeningA, listeningB),
+  // Full-length passages first (20 minutes, 13 questions each)
+  ...interleave(readingP1, readingP2, readingP3),
   ...starterReading,
   ...interleave(readingA, readingB),
 ];

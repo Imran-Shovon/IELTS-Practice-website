@@ -110,10 +110,10 @@ export function PracticeWorkspace({
         </div>
       )}
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-xl border bg-card p-5">
+        <section className="rounded-xl border bg-card p-5 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto">
           <PracticeMaterial exercise={exercise} />
         </section>
-        <section className="space-y-5 rounded-xl border bg-card p-5">
+        <section className="space-y-5 rounded-xl border bg-card p-5 lg:self-start">
           {exercise.content.questions.map((q, i) => (
             <div key={i}>
               <label className="block text-sm font-medium whitespace-pre-line" htmlFor={`q-${i}`}>

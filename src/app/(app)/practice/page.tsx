@@ -87,7 +87,10 @@ async function PracticePage() {
                 <DrillButtons skill={skill} aiOn={!!aiCfg} allDone={done === list.length} />
               </div>
               {[
-                { title: "Full sections · about 5 minutes of audio", items: list.filter((e) => e.total >= 10) },
+                {
+                  title: skill === "listening" ? "Full sections · about 5 minutes of audio" : "Full passages · 20 minutes, 13 questions",
+                  items: list.filter((e) => e.total >= 10),
+                },
                 { title: list.some((e) => e.total >= 10) ? "Short drills" : "", items: list.filter((e) => e.total < 10) },
               ]
                 .filter((g) => g.items.length)
@@ -175,8 +178,10 @@ function DrillCard({
       <span className="text-xs text-muted-foreground">
         {showSkill ? `${item.skill} · ` : ""}
         {item.total} questions · {item.minutes} min
-        {item.total >= 10 && item.skill === "listening" && (
-          <span className="ml-2 rounded-full bg-accent px-2 py-0.5 font-medium text-primary">Full section</span>
+        {item.total >= 10 && (
+          <span className="ml-2 rounded-full bg-accent px-2 py-0.5 font-medium text-primary">
+            {item.skill === "listening" ? "Full section" : "Full passage"}
+          </span>
         )}
       </span>
       {best ? (
