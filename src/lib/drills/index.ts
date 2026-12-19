@@ -2,6 +2,10 @@ import "server-only";
 import { STARTER_EXERCISES, type Exercise } from "../practice";
 import { listeningA } from "./listening-a";
 import { listeningB } from "./listening-b";
+import { listeningS1 } from "./listening-s1";
+import { listeningS2 } from "./listening-s2";
+import { listeningS3 } from "./listening-s3";
+import { listeningS4 } from "./listening-s4";
 import { readingA } from "./reading-a";
 import { readingB } from "./reading-b";
 
@@ -17,6 +21,8 @@ const starterReading = STARTER_EXERCISES.filter((e) => e.skill === "reading");
 
 /** All built-in drills, in the order "Next new set" hands them out. */
 export const DRILL_BANK: Exercise[] = [
+  // Full-length sections first (about 5 minutes of audio, 10 questions each)
+  ...interleave(listeningS1, listeningS2, listeningS3, listeningS4),
   ...starterListening,
   ...interleave(listeningA, listeningB),
   ...starterReading,

@@ -86,11 +86,21 @@ async function PracticePage() {
                 </div>
                 <DrillButtons skill={skill} aiOn={!!aiCfg} allDone={done === list.length} />
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {list.map((e) => (
-                  <DrillCard key={e.key} item={e} best={best.get(e.key)} />
+              {[
+                { title: "Full sections · about 5 minutes of audio", items: list.filter((e) => e.total >= 10) },
+                { title: list.some((e) => e.total >= 10) ? "Short drills" : "", items: list.filter((e) => e.total < 10) },
+              ]
+                .filter((g) => g.items.length)
+                .map((g) => (
+                  <div key={g.title} className="mb-5 last:mb-0">
+                    {g.title && <h3 className="mb-2 text-sm font-medium text-muted-foreground">{g.title}</h3>}
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {g.items.map((e) => (
+                        <DrillCard key={e.key} item={e} best={best.get(e.key)} />
+                      ))}
+                    </div>
+                  </div>
                 ))}
-              </div>
             </section>
           );
         })}
@@ -165,6 +175,9 @@ function DrillCard({
       <span className="text-xs text-muted-foreground">
         {showSkill ? `${item.skill} · ` : ""}
         {item.total} questions · {item.minutes} min
+        {item.total >= 10 && item.skill === "listening" && (
+          <span className="ml-2 rounded-full bg-accent px-2 py-0.5 font-medium text-primary">Full section</span>
+        )}
       </span>
       {best ? (
         <span className="flex items-center gap-1 text-xs font-medium text-success">

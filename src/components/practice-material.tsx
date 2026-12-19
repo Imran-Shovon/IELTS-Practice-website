@@ -1,13 +1,31 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { PublicExercise } from "@/lib/practice";
-import { speakScript } from "@/lib/speech";
+import { speakScript, type Playback } from "@/lib/speech";
+import { Pause, Play, Square } from "lucide-react";
 import { Button } from "./ui/button";
+import { Progress } from "./ui/progress";
+
+type AudioState = "idle" | "playing" | "paused";
 export function PracticeMaterial({ exercise }: { exercise: PublicExercise }) {
   const [localAudio, setLocalAudio] = useState("");
-  const [speaking, setSpeaking] = useState(false);
-  const stop = useRef<() => void>(() => {});
-  useEffect(() => () => stop.current(), []);
+  const [audio, setAudio] = useState<AudioState>("idle");
+  const [progress, setProgress] = useState(0);
+  const playback = useRef<Playback | null>(null);
+  useEffect(() => () => playback.current?.stop(), []);
+  const script = exercise.content.syntheticAudio;
+  const minutes = script ? Math.max(1, Math.round(script.split(/\s+/).length / 140)) : 0;
+  const play = () => {
+    const p = speakScript(script!, { onProgress: (n, total) => setProgress(total ? (n / total) * 100 : 0) });
+    playback.current = p;
+    setAudio("playing");
+    void p.done.then(() => {
+      if (playback.current === p) {
+        setAudio("idle");
+        playback.current = null;
+      }
+    });
+  };
   useEffect(
     () => () => {
       if (localAudio) URL.revokeObjectURL(localAudio);
@@ -21,6 +39,7 @@ export function PracticeMaterial({ exercise }: { exercise: PublicExercise }) {
       </p>
       {exercise.skill === "listening" && (
         <>
+          {!script && (
           <label className="block text-sm">
             Choose local audio
             <input
@@ -33,6 +52,7 @@ export function PracticeMaterial({ exercise }: { exercise: PublicExercise }) {
               }}
             />
           </label>
+          )}
           {(localAudio || exercise.content.audioUrl) && (
             <audio
               controls
@@ -40,29 +60,56 @@ export function PracticeMaterial({ exercise }: { exercise: PublicExercise }) {
               src={localAudio || exercise.content.audioUrl}
             />
           )}
-          {exercise.content.syntheticAudio && (
-            <div className="space-y-2">
+          {script && (
+            <div className="space-y-3 rounded-xl border bg-muted/40 p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {audio === "idle" && (
+                  <Button type="button" onClick={play}>
+                    <Play /> {progress > 0 && progress < 100 ? "Play again from the start" : "Play audio"}
+                  </Button>
+                )}
+                {audio === "playing" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      playback.current?.pause();
+                      setAudio("paused");
+                    }}
+                  >
+                    <Pause /> Pause
+                  </Button>
+                )}
+                {audio === "paused" && (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      playback.current?.resume();
+                      setAudio("playing");
+                    }}
+                  >
+                    <Play /> Resume
+                  </Button>
+                )}
+                {audio !== "idle" && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      playback.current?.stop();
+                      playback.current = null;
+                      setAudio("idle");
+                    }}
+                  >
+                    <Square /> Stop
+                  </Button>
+                )}
+                <span className="ml-auto text-xs text-muted-foreground">About {minutes} min of audio</span>
+              </div>
+              <Progress value={progress} aria-label="Audio progress" />
               <p className="text-xs text-muted-foreground">
-                Synthetic voice drill. For authentic listening, use official
-                recordings.
+                Synthetic voice. In the real test you hear the recording once — try not to pause.
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  if (speaking) {
-                    stop.current();
-                    setSpeaking(false);
-                    return;
-                  }
-                  const speech = speakScript(exercise.content.syntheticAudio!);
-                  stop.current = speech.stop;
-                  setSpeaking(true);
-                  void speech.done.then(() => setSpeaking(false));
-                }}
-              >
-                {speaking ? "Stop audio" : "Play practice audio"}
-              </Button>
             </div>
           )}
         </>

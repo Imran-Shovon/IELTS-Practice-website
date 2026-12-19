@@ -49,16 +49,25 @@ export function pickExaminerVoice(): SpeechSynthesisVoice | null {
 
 type Chunk = { text: string; voice: SpeechSynthesisVoice | null; pitch: number };
 
+export type Playback = {
+  done: Promise<void>;
+  stop: () => void;
+  /** Pauses after cutting the current sentence; resume replays that sentence. */
+  pause: () => void;
+  resume: () => void;
+};
+type PlayOptions = { onProgress?: (spoken: number, total: number) => void };
+
+const NOOP_PLAYBACK: Playback = { done: Promise.resolve(), stop: () => {}, pause: () => {}, resume: () => {} };
+
 /**
  * Speaks `text` sentence by sentence (avoids Chrome cutting off long utterances).
  * Returns a promise that settles when finished, plus a `stop` that settles it early.
  */
-export function speakText(text: string): { done: Promise<void>; stop: () => void } {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    return { done: Promise.resolve(), stop: () => {} };
-  }
+export function speakText(text: string, opts: PlayOptions = {}): Playback {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return NOOP_PLAYBACK;
   const voice = pickExaminerVoice();
-  return speakChunks(splitSentences(text).map((t) => ({ text: t, voice, pitch: 1 })));
+  return speakChunks(splitSentences(text).map((t) => ({ text: t, voice, pitch: 1 })), opts);
 }
 
 const SPEAKER_LABEL = /^\s*([A-Z][\w .'’-]{0,24}):\s+/;
@@ -67,12 +76,10 @@ const SPEAKER_LABEL = /^\s*([A-Z][\w .'’-]{0,24}):\s+/;
  * Speaks a listening script. Lines like "Tom: …" are read without the label,
  * and each speaker gets a different voice (or pitch, if only one voice exists).
  */
-export function speakScript(text: string): { done: Promise<void>; stop: () => void } {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    return { done: Promise.resolve(), stop: () => {} };
-  }
+export function speakScript(text: string, opts: PlayOptions = {}): Playback {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return NOOP_PLAYBACK;
   const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
-  if (!lines.some((l) => SPEAKER_LABEL.test(l))) return speakText(text);
+  if (!lines.some((l) => SPEAKER_LABEL.test(l))) return speakText(text, opts);
 
   const voices = rankedVoices();
   const PITCHES = [1, 0.8, 1.2, 0.9];
@@ -88,7 +95,7 @@ export function speakScript(text: string): { done: Promise<void>; stop: () => vo
     const pitch = voices.length > i ? 1 : PITCHES[i % PITCHES.length];
     for (const t of splitSentences(m ? line.slice(m[0].length) : line)) chunks.push({ text: t, voice, pitch });
   }
-  return speakChunks(chunks);
+  return speakChunks(chunks, opts);
 }
 
 /** English voices, preferred ones first, then British, then any other English. */
@@ -105,10 +112,13 @@ function splitSentences(text: string) {
   return (text.match(/[^.!?]+[.!?]*/g) ?? [text]).map((s) => s.trim()).filter(Boolean);
 }
 
-function speakChunks(chunks: Chunk[]): { done: Promise<void>; stop: () => void } {
+function speakChunks(chunks: Chunk[], opts: PlayOptions = {}): Playback {
   const synth = window.speechSynthesis;
   synth.cancel();
   let stopped = false;
+  let paused = false;
+  let i = 0;
+  let next: () => void = () => {};
   let finish: () => void = () => {};
   let guard: ReturnType<typeof setTimeout> | undefined;
 
@@ -117,9 +127,10 @@ function speakChunks(chunks: Chunk[]): { done: Promise<void>; stop: () => void }
       clearTimeout(guard);
       resolve();
     };
-    let i = 0;
-    const next = () => {
+    next = () => {
       clearTimeout(guard);
+      if (paused) return;
+      opts.onProgress?.(i, chunks.length);
       if (stopped || i >= chunks.length) return finish();
       const chunk = chunks[i++];
       const index = i;
@@ -145,8 +156,21 @@ function speakChunks(chunks: Chunk[]): { done: Promise<void>; stop: () => void }
     done,
     stop: () => {
       stopped = true;
+      paused = false;
       synth.cancel();
       finish();
+    },
+    pause: () => {
+      if (paused || stopped) return;
+      paused = true;
+      clearTimeout(guard);
+      synth.cancel();
+      i = Math.max(0, i - 1); // replay the interrupted sentence on resume
+    },
+    resume: () => {
+      if (!paused || stopped) return;
+      paused = false;
+      next();
     },
   };
 }
