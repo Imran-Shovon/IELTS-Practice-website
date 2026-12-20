@@ -42,6 +42,38 @@ import { bn as bn_cities2 } from "./bn/cities2";
 import { bn as bn_media2 } from "./bn/media2";
 import { bn as bn_science2 } from "./bn/science2";
 import { bn as bn_culture2 } from "./bn/culture2";
+import { argument3 } from "./argument3";
+import { bn as bn_argument3 } from "./bn/argument3";
+import { trends3 } from "./trends3";
+import { bn as bn_trends3 } from "./bn/trends3";
+import { environment3 } from "./environment3";
+import { bn as bn_environment3 } from "./bn/environment3";
+import { education3 } from "./education3";
+import { bn as bn_education3 } from "./bn/education3";
+import { technology3 } from "./technology3";
+import { bn as bn_technology3 } from "./bn/technology3";
+import { health3 } from "./health3";
+import { bn as bn_health3 } from "./bn/health3";
+import { work3 } from "./work3";
+import { bn as bn_work3 } from "./bn/work3";
+import { society3 } from "./society3";
+import { bn as bn_society3 } from "./bn/society3";
+import { government3 } from "./government3";
+import { bn as bn_government3 } from "./bn/government3";
+import { cities3 } from "./cities3";
+import { bn as bn_cities3 } from "./bn/cities3";
+import { media3 } from "./media3";
+import { bn as bn_media3 } from "./bn/media3";
+import { science3 } from "./science3";
+import { bn as bn_science3 } from "./bn/science3";
+import { culture3 } from "./culture3";
+import { bn as bn_culture3 } from "./bn/culture3";
+import { food } from "./food";
+import { bn as bn_food } from "./bn/food";
+import { family } from "./family";
+import { bn as bn_family } from "./bn/family";
+import { speaking } from "./speaking";
+import { bn as bn_speaking } from "./bn/speaking";
 
 import { TOPIC_LABELS, type TopicKey } from "./topics";
 export { TOPIC_LABELS, type TopicKey };
@@ -78,6 +110,22 @@ const BANGLA: Record<string, string> = Object.assign(
   bn_media2,
   bn_science2,
   bn_culture2,
+  bn_argument3,
+  bn_trends3,
+  bn_environment3,
+  bn_education3,
+  bn_technology3,
+  bn_health3,
+  bn_work3,
+  bn_society3,
+  bn_government3,
+  bn_cities3,
+  bn_media3,
+  bn_science3,
+  bn_culture3,
+  bn_food,
+  bn_family,
+  bn_speaking,
 );
 
 // Order matters: topics are interleaved in this order, so every day mixes them.
@@ -96,6 +144,25 @@ const BATCH_2: [TopicKey, WordTuple[]][] = [
   ["media", media2],
   ["science", science2],
   ["culture", culture2],
+];
+// Batch 3 and the newer topics are mixed in with batch 2, so they arrive before the exam.
+const BATCH_3: [TopicKey, WordTuple[]][] = [
+  ["argument", argument3],
+  ["trends", trends3],
+  ["environment", environment3],
+  ["education", education3],
+  ["technology", technology3],
+  ["health", health3],
+  ["work", work3],
+  ["society", society3],
+  ["government", government3],
+  ["cities", cities3],
+  ["media", media3],
+  ["science", science3],
+  ["culture", culture3],
+  ["food", food],
+  ["family", family],
+  ["speaking", speaking],
 ];
 const BATCH_1: [TopicKey, WordTuple[]][] = [
   ["argument", argument],
@@ -121,7 +188,7 @@ const list = (s: string) =>
 
 function build(): BankWord[] {
   const seen = new Set<string>();
-  return [...interleave(BATCH_1, seen), ...interleave(BATCH_2, seen)];
+  return [...interleave(BATCH_1, seen), ...interleave([...BATCH_2, ...BATCH_3], seen)];
 }
 
 function interleave(sources: [TopicKey, WordTuple[]][], seen: Set<string>): BankWord[] {

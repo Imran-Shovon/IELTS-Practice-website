@@ -12,5 +12,8 @@ export const TOPIC_LABELS = {
   media: "Media",
   science: "Science",
   culture: "Culture & travel",
+  food: "Food & farming",
+  family: "Family & relationships",
+  speaking: "Speaking: natural phrases",
 } as const;
 export type TopicKey = keyof typeof TOPIC_LABELS;
