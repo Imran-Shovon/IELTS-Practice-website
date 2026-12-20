@@ -31,6 +31,10 @@ async function NewWritingPage({
     : null;
   if (rewrite && !original) notFound();
   const aiOn = Boolean(await getAiConfig(user.id));
+  const done = await db
+    .selectDistinct({ prompt: writingEntries.prompt })
+    .from(writingEntries)
+    .where(eq(writingEntries.userId, user.id));
   return (
     <>
       <PageHeader
@@ -43,6 +47,7 @@ async function NewWritingPage({
         <WritingPractice
           aiOn={aiOn}
           userId={user.id}
+          donePrompts={done.map((d) => d.prompt.replace(/\r\n/g, "\n"))}
           testType={original?.testType ?? user.testType}
           original={
             original

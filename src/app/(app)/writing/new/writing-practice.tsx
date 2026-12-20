@@ -3,7 +3,8 @@
 import { useActionState, useEffect, useState } from "react";
 import { Pause, Play, RotateCcw, Shuffle } from "lucide-react";
 import { submitWriting } from "@/app/actions/writing";
-import { WRITING_TASK2, pickRandom } from "@/lib/prompts";
+import { TASK2_TYPE, WRITING_TASK2, pickRandom } from "@/lib/prompts";
+import { CHART_BY_ID } from "@/lib/task1";
 import { useRouter } from "next/navigation";
 import type { FormState } from "@/app/actions/study-log";
 import { countWords } from "@/lib/skills";
@@ -44,9 +45,11 @@ export function WritingPractice({
   userId,
   testType,
   original,
+  donePrompts = [],
 }: {
   aiOn: boolean;
   userId: number;
+  donePrompts?: string[];
   testType: "academic" | "general";
   original?: Draft & { id: number };
 }) {
@@ -69,7 +72,7 @@ export function WritingPractice({
   const [draft] = useState(() => loadDraft(draftKey) ?? original ?? null);
   const [task, setTask] = useState<Task>(draft?.task ?? "task2");
   const [prompt, setPrompt] = useState(
-    () => draft?.prompt ?? pickRandom(WRITING_TASK2),
+    () => draft?.prompt ?? pickFresh(WRITING_TASK2),
   );
   const [custom, setCustom] = useState(Boolean(draft?.custom));
   const [essay, setEssay] = useState(draft?.essay ?? "");
@@ -90,6 +93,13 @@ export function WritingPractice({
     } catch {}
   }, [task, prompt, essay, custom, visualId, visualImage, draftKey]);
 
+  // Prefer questions this user has not written yet; fall back to all of them.
+  function pickFresh(list: readonly string[], current?: string) {
+    const done = new Set(donePrompts);
+    const fresh = list.filter((p) => !done.has(p) && p !== current);
+    return fresh.length ? pickRandom(fresh) : pickRandom(list, current);
+  }
+
   const words = countWords(essay);
   const limit = LIMITS[task];
   const remaining = limit.minutes * 60 - watch.seconds;
@@ -99,7 +109,7 @@ export function WritingPractice({
     setVisualImage("");
     setVisualId("");
     if (t === "task1" && testType === "academic") {
-      const next = pickRandom(
+      const next = pickFresh(
         VISUAL_TASKS.map((item) => item.prompt),
         prompt,
       );
@@ -109,7 +119,7 @@ export function WritingPractice({
       setVisualId(selected.id);
     } else
       setPrompt(
-        pickRandom(t === "task1" ? GENERAL_TASK1 : WRITING_TASK2, prompt),
+        pickFresh(t === "task1" ? GENERAL_TASK1 : WRITING_TASK2, prompt),
       );
   };
 
@@ -207,7 +217,17 @@ export function WritingPractice({
           ) : (
             <>
               <input type="hidden" name="prompt" value={prompt} />
-              <p className="text-sm whitespace-pre-wrap">{prompt}</p>
+              {task === "task2" && TASK2_TYPE.get(prompt) && (
+                <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  {TASK2_TYPE.get(prompt)}
+                </p>
+              )}
+              <p className="text-sm whitespace-pre-wrap">
+                {CHART_BY_ID.has(visualId)
+                  ? // The data is drawn below; the text copy is for the examiner.
+                    prompt.split("\n\n").slice(0, 2).join("\n\n")
+                  : prompt}
+              </p>
             </>
           )}
           <FieldError errors={state?.fieldErrors?.prompt} />

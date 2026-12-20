@@ -1,5 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- Uploaded data URLs need no image optimization request. */
 import { VISUAL_TASKS } from "@/lib/writing-tasks";
+import { CHART_BY_ID } from "@/lib/task1";
+import { ChartFigure } from "./chart-figure";
 export function TaskVisual({
   id,
   image,
@@ -17,6 +19,8 @@ export function TaskVisual({
       />
     );
   if (!id) return null;
+  const chartTask = CHART_BY_ID.get(id);
+  if (chartTask) return <ChartFigure chart={chartTask.chart} />;
   const task = VISUAL_TASKS.find((t) => t.id === id);
   if (!task) return null;
   if (id === "internet-table")

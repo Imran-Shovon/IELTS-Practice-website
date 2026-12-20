@@ -46,6 +46,9 @@ Today: the harbour has become a marina for yachts; the cottages have been replac
 Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.`,
 ];
 
+import { task2A } from "./task2/prompts-a";
+import { task2B } from "./task2/prompts-b";
+
 const T2_SUFFIX = "\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.";
 
 export const WRITING_TASK2 = [
@@ -85,7 +88,22 @@ Discuss both views and give your own opinion.`,
   `Climate change is now a serious problem. Some people think individuals can do little about it and only governments and large companies can make a difference.
 
 To what extent do you agree or disagree?`,
+  ...task2A.map((t) => t.prompt),
+  ...task2B.map((t) => t.prompt),
 ].map((p) => p + T2_SUFFIX);
+
+const TYPE_LABEL = {
+  opinion: "Opinion essay",
+  discussion: "Discuss both views",
+  advantages: "Advantages & disadvantages",
+  problem: "Problem & solution",
+  "two-part": "Two-part question",
+} as const;
+
+/** Essay type for the newer prompts, keyed by full prompt text. */
+export const TASK2_TYPE = new Map<string, string>(
+  [...task2A, ...task2B].map((t) => [t.prompt + T2_SUFFIX, TYPE_LABEL[t.type]]),
+);
 
 export const SPEAKING_PART1 = [
   "Do you work or are you a student? What do you like most about it?",
