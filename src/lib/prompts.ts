@@ -46,6 +46,8 @@ Today: the harbour has become a marina for yachts; the cottages have been replac
 Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.`,
 ];
 
+import { CUE_CARDS_MORE } from "./speaking/cue-cards";
+import { PART1_MORE, PART3_MORE } from "./speaking/part1-3";
 import { task2A } from "./task2/prompts-a";
 import { task2B } from "./task2/prompts-b";
 
@@ -122,6 +124,7 @@ export const SPEAKING_PART1 = [
   "Do you like spending time outdoors? What do you do?",
   "Have you ever learned to play a musical instrument?",
   "Do you prefer mornings or evenings? Why?",
+  ...PART1_MORE,
 ];
 
 export const SPEAKING_PART2 = [
@@ -173,6 +176,7 @@ You should say:
 • when you decided on it
 • what you are doing to achieve it
 and explain why this goal matters to you.`,
+  ...CUE_CARDS_MORE,
 ];
 
 export const SPEAKING_PART3 = [
@@ -188,6 +192,7 @@ export const SPEAKING_PART3 = [
   "Why do some traditional festivals become less popular over time?",
   "Is it better to make important decisions alone or with advice from others?",
   "How might the way people shop change in the next twenty years?",
+  ...PART3_MORE,
 ];
 
 export const MISTAKE_QUESTION_TYPES: Record<string, string[]> = {

@@ -39,14 +39,22 @@ const GUIDE: Record<Part, { target: number; hint: string }> = {
 export function SpeakingPractice({
   aiOn,
   original,
+  donePrompts = [],
 }: {
   aiOn: boolean;
+  donePrompts?: string[];
   original?: { id: number; part: number; question: string };
 }) {
   const [state, action, pending] = useActionState(submitSpeaking, undefined);
+  // Prefer questions not practised yet; fall back to the whole bank.
+  function pickFresh(list: readonly string[], current?: string) {
+    const done = new Set(donePrompts);
+    const fresh = list.filter((q) => !done.has(q) && q !== current);
+    return fresh.length ? pickRandom(fresh) : pickRandom(list, current);
+  }
   const [part, setPart] = useState<Part>((original?.part ?? 1) as Part);
   const [question, setQuestion] = useState(
-    () => original?.question ?? pickRandom(SPEAKING_PART1),
+    () => original?.question ?? pickFresh(SPEAKING_PART1),
   );
   const [transcript, setTranscript] = useState("");
   const [interim, setInterim] = useState("");
@@ -97,7 +105,7 @@ export function SpeakingPractice({
     stopAll();
     generation.current++;
     setPart(p);
-    setQuestion(q ?? pickRandom(BANKS[p], question));
+    setQuestion(q ?? pickFresh(BANKS[p], question));
     setTranscript("");
     setInterim("");
     setAudioUrl(null);

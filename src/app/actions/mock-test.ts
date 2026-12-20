@@ -85,12 +85,23 @@ export async function startMockTest(): Promise<{
   if (first.kind !== "fixed")
     throw new Error("Mock test must start with a fixed line");
 
+  // Prefer a cue card this user has not had in an earlier mock test.
+  const used = new Set(
+    (
+      await db
+        .select({ cueCard: mockTests.cueCard })
+        .from(mockTests)
+        .where(eq(mockTests.userId, userId))
+    ).map((r) => r.cueCard),
+  );
+  const freshCards = SPEAKING_PART2.filter((c) => !used.has(c));
+
   const [row] = await db
     .insert(mockTests)
     .values({
       userId,
       date: todayISO(),
-      cueCard: pickRandom(SPEAKING_PART2),
+      cueCard: pickRandom(freshCards.length ? freshCards : SPEAKING_PART2),
       p1Topic: pickRandom(PART1_TOPICS),
       turns: [{ role: "examiner", part: first.part, text: first.text }],
     })

@@ -32,6 +32,10 @@ async function NewSpeakingPage({
       })
     : null;
   if (retry && !original) notFound();
+  const done = await db
+    .selectDistinct({ question: speakingEntries.question })
+    .from(speakingEntries)
+    .where(eq(speakingEntries.userId, userId));
   return (
     <>
       <PageHeader
@@ -41,7 +45,11 @@ async function NewSpeakingPage({
       <ClientOnly
         fallback={<div className="h-96 animate-pulse rounded-xl bg-muted" />}
       >
-        <SpeakingPractice aiOn={aiOn} original={original ?? undefined} />
+        <SpeakingPractice
+          aiOn={aiOn}
+          original={original ?? undefined}
+          donePrompts={done.map((d) => d.question.replace(/\r\n/g, "\n"))}
+        />
       </ClientOnly>
     </>
   );

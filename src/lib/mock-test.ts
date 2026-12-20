@@ -69,6 +69,19 @@ export const PART1_TOPICS = [
   "the internet",
   "birthdays",
   "plants and gardening",
+  "daily routine",
+  "neighbours",
+  "clothes and fashion",
+  "sleep",
+  "photographs",
+  "gifts",
+  "museums",
+  "the sky and stars",
+  "rain",
+  "colours",
+  "handwriting",
+  "noise",
+  "puzzles and games",
 ];
 
 /** First line of a cue card = the topic ("Describe a …"). */
