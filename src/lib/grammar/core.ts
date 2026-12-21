@@ -1,0 +1,437 @@
+import type { GrammarLesson } from "./types";
+
+const NO_ARTICLE = ["–", "-", "no article", "none", "x", "0"];
+
+export const coreLessons: GrammarLesson[] = [
+  // ───────────────────────────── 1. Tense review ─────────────────────────────
+  {
+    slug: "tense-review",
+    unit: 1,
+    title: "Tense review: choosing the right tense",
+    summary: "Compare the four tense pairs that learners mix up most often.",
+    uses: [
+      "Past simple for a finished time (yesterday, in 2010); present perfect for past-to-now or no time given.",
+      "Present simple for facts and habits; present continuous for actions happening now or around now.",
+      "Past perfect for the earlier of two past actions; past simple for the later one.",
+      "Will for quick decisions, promises and predictions from opinion; going to for plans and predictions from evidence.",
+    ],
+    form: [
+      {
+        label: "Past simple vs present perfect",
+        pattern: "verb-ed / 2nd form + finished time  vs  have/has + past participle (+ since/for/ever/yet)",
+        example: "I visited Sylhet in 2022. / I have visited Sylhet three times.",
+      },
+      {
+        label: "Present simple vs present continuous",
+        pattern: "verb / verb-s (habit, fact)  vs  am/is/are + verb-ing (now, temporary)",
+        example: "She teaches English. / She is teaching a class right now.",
+      },
+      {
+        label: "Past simple vs past perfect",
+        pattern: "verb-ed (later action)  vs  had + past participle (earlier action)",
+        example: "When I arrived, the bus had already left.",
+      },
+      {
+        label: "Will vs going to",
+        pattern: "will + verb (decision now, promise, opinion)  vs  am/is/are going to + verb (plan, evidence)",
+        example: "I'll help you. / We are going to buy a new flat next year.",
+      },
+    ],
+    timeline: {
+      picture: "had left ──● arrived ──● ······ have lived ●════════● now",
+      caption: "Past perfect is the earlier of two past points; present perfect connects the past to now.",
+    },
+    bn: "সঠিক tense বাছাই করতে নিজেকে জিজ্ঞেস করুন: কাজটি কখন হয়েছে, আর এখনকার সাথে কি এর সম্পর্ক আছে? নির্দিষ্ট অতীত সময় (yesterday, in 2010) থাকলে past simple, আর অতীত থেকে এখন পর্যন্ত চললে present perfect ব্যবহার করুন। দুটি অতীত কাজের মধ্যে আগেরটির জন্য past perfect (had + V3) লাগে।",
+    examples: [
+      "I have lived in Dhaka since 2018, but I grew up in Khulna.",
+      "He usually walks to work, but today he is taking a rickshaw.",
+      "By the time the doctor arrived, the patient had already recovered.",
+      "Look at that sky. It is going to rain.",
+      "The number of internet users has risen sharply since 2010.",
+    ],
+    mistakes: [
+      {
+        wrong: "I have finished my degree in 2021.",
+        right: "I finished my degree in 2021.",
+        why: "A finished past time (in 2021) needs the past simple, not the present perfect.",
+      },
+      {
+        wrong: "I am knowing the answer.",
+        right: "I know the answer.",
+        why: "State verbs (know, believe, want, own) are not normally used in the continuous form.",
+      },
+      {
+        wrong: "I live here since 2015.",
+        right: "I have lived here since 2015.",
+        why: "With since/for for a situation that continues to now, use the present perfect.",
+      },
+      {
+        wrong: "When I reached the hall, the exam already started.",
+        right: "When I reached the hall, the exam had already started.",
+        why: "The exam started first, so it needs the past perfect.",
+      },
+    ],
+    signals: ["yesterday", "ago", "in 2010", "since", "for", "already", "yet", "now", "usually", "by the time", "tomorrow", "next year"],
+    ieltsTip:
+      "In Task 1, use the past simple for past data (\"Sales rose in 2015\") and the present perfect only when the chart reaches now (\"Prices have doubled since 2000\"). For future projections, write \"is expected to\" or \"will\". In Task 2, use the present simple for general truths (\"Technology changes how people work\") and the present perfect for recent trends (\"Online learning has become popular\").",
+    exercises: [
+      {
+        kind: "gap",
+        prompt: "I ___ (visit) Cox's Bazar last summer.",
+        answers: ["visited"],
+        explain: "\"Last summer\" is a finished past time, so use the past simple.",
+      },
+      {
+        kind: "choose",
+        prompt: "Look at those dark clouds! It ___ rain.",
+        options: ["will", "is going to", "rains"],
+        answer: 1,
+        explain: "We use \"going to\" for a prediction based on evidence we can see now.",
+      },
+      {
+        kind: "order",
+        words: ["has", "She", "lived", "in", "Dhaka", "since", "2015."],
+        answers: ["She has lived in Dhaka since 2015.", "Since 2015 she has lived in Dhaka.", "Since 2015, she has lived in Dhaka."],
+        explain: "Present perfect + since shows a situation that started in the past and continues now.",
+      },
+      {
+        kind: "gap",
+        prompt: "By the time we got to the cinema, the film ___ (start).",
+        answers: ["had started", "had already started", "'d started", "'d already started"],
+        explain: "The film started before we arrived, so the earlier action takes the past perfect.",
+      },
+      {
+        kind: "correct",
+        prompt: "I have seen that film yesterday.",
+        answers: ["I saw that film yesterday."],
+        explain: "\"Yesterday\" is a finished time, so the past simple is needed.",
+      },
+      {
+        kind: "choose",
+        prompt: "Water ___ at 100 degrees Celsius.",
+        options: ["is boiling", "boiled", "has boiled", "boils"],
+        answer: 3,
+        explain: "Scientific facts take the present simple.",
+      },
+      {
+        kind: "rewrite",
+        prompt: "She started working here in 2020. She still works here.",
+        instruction: "Make one sentence with the present perfect and \"since\".",
+        answers: [
+          "She has worked here since 2020.",
+          "She's worked here since 2020.",
+          "She has been working here since 2020.",
+          "She's been working here since 2020.",
+        ],
+        explain: "Present perfect (simple or continuous) + since links a past start to now.",
+      },
+      {
+        kind: "gap",
+        prompt: "Please be quiet. The baby ___ (sleep).",
+        answers: ["is sleeping", "'s sleeping"],
+        explain: "The action is happening right now, so use the present continuous.",
+      },
+      {
+        kind: "correct",
+        prompt: "I am knowing the answer to this question.",
+        answers: ["I know the answer to this question."],
+        explain: "\"Know\" is a state verb, so it stays in the present simple.",
+      },
+      {
+        kind: "choose",
+        prompt: "A: The phone is ringing. B: OK, I ___ answer it.",
+        options: ["will", "am going to", "answered"],
+        answer: 0,
+        explain: "A decision made at the moment of speaking takes \"will\".",
+      },
+      {
+        kind: "rewrite",
+        prompt: "First the students finished the test. Then the teacher collected the papers.",
+        instruction: "Join the sentences with \"after\" and use the past perfect for the earlier action.",
+        answers: [
+          "After the students had finished the test, the teacher collected the papers.",
+          "After the students had finished the test the teacher collected the papers.",
+          "The teacher collected the papers after the students had finished the test.",
+        ],
+        explain: "The earlier action (finishing) takes had + past participle.",
+      },
+      {
+        kind: "order",
+        words: ["are", "going", "to", "We", "move", "house", "next", "month."],
+        answers: ["We are going to move house next month.", "Next month we are going to move house.", "Next month, we are going to move house."],
+        explain: "A plan already decided takes \"be going to\".",
+      },
+    ],
+  },
+
+  // ───────────────────────────── 2. Articles ─────────────────────────────
+  {
+    slug: "articles",
+    unit: 3,
+    title: "Articles: a, an, the and no article",
+    summary: "When to use a/an, the, or nothing at all — the top error for Bangla speakers.",
+    uses: [
+      "A/an for one countable thing mentioned for the first time, and for jobs: \"She is a doctor.\"",
+      "The for something already mentioned, something unique (the sun, the internet) or with superlatives (the highest).",
+      "No article for general plural or uncountable nouns: \"Education is important.\" \"Cars cause pollution.\"",
+      "The with some country names (the UK, the USA) and with rivers and oceans (the Padma, the Pacific).",
+      "A before a consonant sound, an before a vowel sound: a university, an hour.",
+    ],
+    form: [
+      { label: "First mention", pattern: "a/an + singular countable noun", example: "I bought a phone." },
+      { label: "Second mention", pattern: "the + the same noun", example: "The phone was cheap." },
+      { label: "Jobs", pattern: "be + a/an + job", example: "She is an engineer." },
+      { label: "Unique things", pattern: "the + sun / moon / internet / world", example: "The internet changed our lives." },
+      { label: "General ideas", pattern: "no article + plural or uncountable noun", example: "Education is important. Children need sleep." },
+      { label: "Superlatives", pattern: "the + -est / most + adjective", example: "It is the biggest city in the country." },
+      { label: "Countries and rivers", pattern: "the + United/Republic/plural names; the + rivers, seas, oceans", example: "the UK, the USA, the Jamuna; but Bangladesh, India" },
+      { label: "A or an", pattern: "a + consonant sound; an + vowel sound", example: "a university, a one-day trip; an hour, an MBA" },
+    ],
+    bn: "বাংলায় a, an, the নেই, তাই article বাদ দেওয়া বা ভুল জায়গায় বসানো খুব সাধারণ ভুল। কোনো জিনিসের কথা প্রথমবার বললে a/an, আবার বললে the ব্যবহার করুন। সাধারণভাবে কোনো বিষয় বোঝালে (education, pollution, people) কোনো article লাগে না।",
+    examples: [
+      "My father is a teacher, and my mother is an accountant.",
+      "I read an article yesterday. The article was about climate change.",
+      "Pollution is a serious problem in many cities.",
+      "The Jamuna is one of the widest rivers in the world.",
+      "It took an hour to get to the university.",
+    ],
+    mistakes: [
+      { wrong: "I am student.", right: "I am a student.", why: "A singular job or role needs a/an." },
+      {
+        wrong: "The education is important for everyone.",
+        right: "Education is important for everyone.",
+        why: "General uncountable ideas take no article.",
+      },
+      {
+        wrong: "She gave me a useful information.",
+        right: "She gave me some useful information.",
+        why: "\"Information\" is uncountable, so it cannot take a/an.",
+      },
+      {
+        wrong: "It is a most popular sport in Bangladesh.",
+        right: "It is the most popular sport in Bangladesh.",
+        why: "Superlatives take \"the\".",
+      },
+    ],
+    signals: ["first mention", "second mention", "superlative (-est, most)", "unique", "general plural", "uncountable"],
+    ieltsTip:
+      "In Task 1, always write \"the\" with superlatives and \"the number/proportion of\": \"The highest proportion of students was in Asia.\" Name countries correctly: \"in the UK\" but \"in Japan\". In Task 2, make general statements with no article: \"Technology has changed education\", \"Governments should invest in healthcare\" — not \"The technology\" or \"The governments\" when you mean all of them.",
+    exercises: [
+      {
+        kind: "gap",
+        prompt: "My brother is ___ engineer. (a/an/the/–)",
+        answers: ["an"],
+        explain: "Jobs take a/an, and \"engineer\" starts with a vowel sound.",
+      },
+      {
+        kind: "choose",
+        prompt: "___ sun rises in the east.",
+        options: ["A", "The", "An", "– (no article)"],
+        answer: 1,
+        explain: "There is only one sun, so it takes \"the\".",
+      },
+      {
+        kind: "gap",
+        prompt: "___ education is important for every child. (a/an/the/–)",
+        answers: NO_ARTICLE,
+        explain: "Education in general is an uncountable idea, so no article is used.",
+      },
+      {
+        kind: "correct",
+        prompt: "I saw a dog in the park. A dog was very friendly.",
+        answers: ["I saw a dog in the park. The dog was very friendly."],
+        explain: "The second mention of the same dog takes \"the\".",
+      },
+      {
+        kind: "order",
+        words: ["Padma", "flows", "The", "through", "Bangladesh."],
+        answers: ["The Padma flows through Bangladesh."],
+        explain: "Rivers take \"the\", but most country names like Bangladesh do not.",
+      },
+      {
+        kind: "choose",
+        prompt: "We waited for ___ hour at the bus stop.",
+        options: ["a", "an", "the", "– (no article)"],
+        answer: 1,
+        explain: "The \"h\" in \"hour\" is silent, so it starts with a vowel sound and takes \"an\".",
+      },
+      {
+        kind: "gap",
+        prompt: "Dhaka is ___ largest city in Bangladesh. (a/an/the/–)",
+        answers: ["the"],
+        explain: "Superlatives like \"largest\" take \"the\".",
+      },
+      {
+        kind: "rewrite",
+        prompt: "A doctor works long hours.",
+        instruction: "Make it a general statement about all doctors, using the plural with no article.",
+        answers: ["Doctors work long hours."],
+        explain: "General plural nouns take no article, and the verb loses -s.",
+      },
+      {
+        kind: "correct",
+        prompt: "The pollution is a serious problem in big cities.",
+        answers: ["Pollution is a serious problem in big cities."],
+        explain: "Pollution in general is uncountable, so it takes no article.",
+      },
+      {
+        kind: "choose",
+        prompt: "I would like to study in ___ United Kingdom one day.",
+        options: ["– (no article)", "a", "an", "the"],
+        answer: 3,
+        explain: "Country names with \"United\" or \"Republic\" take \"the\".",
+      },
+      {
+        kind: "rewrite",
+        prompt: "This phone is more expensive than all the other phones in the shop.",
+        instruction: "Rewrite it using the superlative \"most expensive\".",
+        answers: [
+          "This phone is the most expensive phone in the shop.",
+          "This phone is the most expensive in the shop.",
+          "This phone is the most expensive one in the shop.",
+          "This is the most expensive phone in the shop.",
+        ],
+        explain: "A superlative always needs \"the\" before it.",
+      },
+      {
+        kind: "order",
+        words: ["an", "She", "is", "honest", "person."],
+        answers: ["She is an honest person."],
+        explain: "The \"h\" in \"honest\" is silent, so it takes \"an\".",
+      },
+    ],
+  },
+
+  // ───────────────────────────── 3. Subject–verb agreement ─────────────────────────────
+  {
+    slug: "subject-verb-agreement",
+    unit: 2,
+    title: "Subject–verb agreement",
+    summary: "Make the verb match its subject: he works, there are, everyone has, the number is.",
+    uses: [
+      "He/she/it and singular nouns take -s in the present simple: \"She works.\"",
+      "Each, every, everyone and \"one of the…\" take a singular verb.",
+      "\"The number of…\" is singular, but \"a number of…\" is plural.",
+      "Uncountable nouns (information, research, advice) are singular and never take -s.",
+      "\"People\" and \"police\" are plural: \"People are\", \"The police are\".",
+    ],
+    form: [
+      { label: "Third person -s", pattern: "he/she/it/singular noun + verb-s", example: "My sister works in a bank." },
+      { label: "There is / are", pattern: "there is + singular/uncountable; there are + plural", example: "There is a problem. There are many reasons." },
+      { label: "Each / every", pattern: "each/every + singular noun + singular verb", example: "Every student has a laptop." },
+      { label: "The number / a number", pattern: "the number of + plural noun + is; a number of + plural noun + are", example: "The number of cars is rising. A number of cars are parked outside." },
+      { label: "Uncountable", pattern: "uncountable noun + singular verb", example: "The information is correct." },
+      { label: "Long subject", pattern: "find the main noun: The cost (of living in big cities) + is", example: "The cost of living in big cities is high." },
+      { label: "People / police", pattern: "people/police + plural verb", example: "The police are investigating." },
+      { label: "One of the…", pattern: "one of the + plural noun + singular verb", example: "One of my friends lives in Canada." },
+    ],
+    bn: "বাংলায় ক্রিয়া (verb) একবচন-বহুবচনে বদলায় না (সে যায়, তারা যায়), কিন্তু ইংরেজিতে বদলায়: he/she/it বা একবচন কর্তার সাথে present tense-এ verb-এ -s লাগে। লম্বা কর্তার (subject) মূল শব্দটি খুঁজে নিন: \"The cost of living\" — এখানে মূল শব্দ \"cost\", তাই \"is\"।",
+    examples: [
+      "The number of students in the class has doubled.",
+      "Every child needs a safe place to play.",
+      "There are several ways to solve this problem.",
+      "One of the main reasons is the high cost of transport.",
+      "People in rural areas often have less access to healthcare.",
+    ],
+    mistakes: [
+      { wrong: "Everyone have a mobile phone.", right: "Everyone has a mobile phone.", why: "\"Everyone\" is singular, so it takes \"has\"." },
+      { wrong: "There is many problems in the city.", right: "There are many problems in the city.", why: "\"Problems\" is plural, so use \"there are\"." },
+      {
+        wrong: "The number of students are increasing.",
+        right: "The number of students is increasing.",
+        why: "The main noun is \"number\", which is singular.",
+      },
+      {
+        wrong: "Many researches shows that informations are useful.",
+        right: "Much research shows that information is useful.",
+        why: "\"Research\" and \"information\" are uncountable: no -s and a singular verb.",
+      },
+    ],
+    signals: ["each", "every", "everyone", "the number of", "a number of", "one of the", "there is/are", "people", "police"],
+    ieltsTip:
+      "Task 1 is full of agreement traps: \"The number of visitors rose\" but \"The figures for 2020 were higher\"; \"The proportion of women is higher than that of men\"; \"There was a sharp increase\". In Task 2, check long subjects: \"The main advantage of online courses is flexibility\", and \"One of the biggest problems is traffic\". Examiners count these errors under Grammatical Range and Accuracy.",
+    exercises: [
+      {
+        kind: "gap",
+        prompt: "My sister ___ (work) in a bank.",
+        answers: ["works"],
+        explain: "A singular subject in the present simple takes -s.",
+      },
+      {
+        kind: "choose",
+        prompt: "There ___ many reasons for this problem.",
+        options: ["are", "is", "has", "be"],
+        answer: 0,
+        explain: "\"Reasons\" is plural, so use \"there are\".",
+      },
+      {
+        kind: "correct",
+        prompt: "Everyone have a mobile phone these days.",
+        answers: ["Everyone has a mobile phone these days."],
+        explain: "\"Everyone\" takes a singular verb.",
+      },
+      {
+        kind: "order",
+        words: ["number", "The", "of", "students", "is", "increasing."],
+        answers: ["The number of students is increasing."],
+        explain: "\"The number of\" takes a singular verb.",
+      },
+      {
+        kind: "gap",
+        prompt: "The information in this report ___ (be) very useful.",
+        answers: ["is", "was"],
+        explain: "\"Information\" is uncountable, so it takes a singular verb.",
+      },
+      {
+        kind: "choose",
+        prompt: "One of my friends ___ in Canada.",
+        options: ["live", "living", "lives"],
+        answer: 2,
+        explain: "The subject is \"one\", so the verb is singular.",
+      },
+      {
+        kind: "rewrite",
+        prompt: "The child plays in the park every day.",
+        instruction: "Change the subject to plural and make the verb agree.",
+        answers: ["The children play in the park every day."],
+        explain: "A plural subject takes the verb without -s.",
+      },
+      {
+        kind: "correct",
+        prompt: "The police is looking for the thief.",
+        answers: ["The police are looking for the thief."],
+        explain: "\"Police\" is always plural.",
+      },
+      {
+        kind: "gap",
+        prompt: "Each student ___ (have) a different timetable.",
+        answers: ["has"],
+        explain: "\"Each\" + singular noun takes a singular verb.",
+      },
+      {
+        kind: "choose",
+        prompt: "A number of people ___ complained about the noise.",
+        options: ["has", "have", "is"],
+        answer: 1,
+        explain: "\"A number of\" means \"many\", so the verb is plural.",
+      },
+      {
+        kind: "rewrite",
+        prompt: "There is a problem with the plan.",
+        instruction: "Change \"a problem\" to \"two problems\" and make the verb agree.",
+        answers: ["There are two problems with the plan."],
+        explain: "A plural noun after \"there\" needs \"are\".",
+      },
+      {
+        kind: "order",
+        words: ["cost", "The", "of", "living", "in", "big", "cities", "is", "high."],
+        answers: [
+          "The cost of living in big cities is high.",
+          "In big cities the cost of living is high.",
+          "In big cities, the cost of living is high.",
+        ],
+        explain: "The main noun is \"cost\", so the verb is singular.",
+      },
+    ],
+  },
+];

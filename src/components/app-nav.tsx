@@ -16,6 +16,7 @@ const MOBILE_TABS: Item[] = [
 const MORE_ROUTES = [
   "/more",
   "/practice",
+  "/grammar",
   "/exam",
   "/plan",
   "/tests",

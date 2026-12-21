@@ -298,3 +298,21 @@ export const dailyWordQuizzes = sqliteTable(
   },
   (t) => [uniqueIndex("daily_word_quizzes_user_date_idx").on(t.userId, t.date)],
 );
+
+/** One completed Grammar lesson practice (12 questions). */
+export const grammarAttempts = sqliteTable(
+  "grammar_attempts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: userId(),
+    lessonSlug: text("lesson_slug").notNull(),
+    score: integer("score").notNull(),
+    total: integer("total").notNull(),
+    seconds: integer("seconds").notNull(),
+    results: text("results", { mode: "json" })
+      .$type<{ answer: string; correct: boolean }[]>()
+      .notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("grammar_attempts_user_lesson_idx").on(t.userId, t.lessonSlug)],
+);

@@ -11,6 +11,7 @@ import {
   Headphones,
   Sparkles,
   CalendarDays,
+  SpellCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -64,6 +65,12 @@ export const NAV_GROUPS: { title?: string; items: NavItem[] }[] = [
         label: "Daily words",
         icon: Sparkles,
         hint: "New academic words every day",
+      },
+      {
+        href: "/grammar",
+        label: "Grammar",
+        icon: SpellCheck,
+        hint: "Tenses and basic English, with Bangla notes",
       },
       {
         href: "/vocabulary",
