@@ -96,7 +96,7 @@ export function ExamRunner({
   }, [remaining]);
   return (
     <div className="space-y-5">
-      <div className="sticky top-0 z-20 flex items-center justify-between gap-3 rounded-xl border bg-background p-4">
+      <div className="sticky top-(--sticky-top) z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-3 sm:p-4">
         <span className="font-semibold">
           {selectableSections ? EXAM_PHASES[stage].title : `${stage + 1}/3 · ${EXAM_PHASES[stage].title}`}
         </span>

@@ -164,3 +164,14 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Sticky toolbars (timers) sit just below the mobile top bar, which is hidden from md up. */
+:root {
+  --app-header-h: 4rem;
+  --sticky-top: calc(var(--app-header-h) + 0.5rem);
+}
+@media (min-width: 48rem) {
+  :root {
+    --sticky-top: 0px;
+  }
+}

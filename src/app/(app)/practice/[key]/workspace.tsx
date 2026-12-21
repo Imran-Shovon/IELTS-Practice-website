@@ -74,7 +74,7 @@ export function PracticeWorkspace({
   }
   return (
     <div className="space-y-4">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-3">
+      <div className="sticky top-(--sticky-top) z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-3">
         <span className="font-mono text-xl">{formatClock(remaining)}</span>
         {!draft.startedAt ? (
           <Button
