@@ -83,7 +83,7 @@ function Axes({
               x={PAD.left - 8}
               y={y + 4}
               textAnchor="end"
-              fontSize="11"
+              fontSize="12.5"
               fill="currentColor"
             >
               {formatValue(v, unit === "%" || unit.length <= 2 ? unit : "")}
@@ -101,7 +101,7 @@ function XLabel({ x, label }: { x: number; label: string }) {
       x={x}
       y={PAD.top + PLOT_H + 18}
       textAnchor="middle"
-      fontSize="11"
+      fontSize="12.5"
       fill="currentColor"
     >
       {wrap(label).map((line, i) => (

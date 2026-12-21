@@ -121,7 +121,7 @@ export function MobileTabLinks({ pathname }: { pathname?: string }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
     >
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {MOBILE_TABS.map(({ href, label, icon: Icon }) => {

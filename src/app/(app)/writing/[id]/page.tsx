@@ -65,7 +65,7 @@ async function WritingEntryPage({ params }: PageProps<"/writing/[id]">) {
         title={entry.taskType === "task1" ? "Writing Task 1" : "Writing Task 2"}
         description={`${formatDate(entry.date)} · ${entry.wordCount} words${entry.timeTakenSeconds ? ` · ${Math.round(entry.timeTakenSeconds / 60)} min` : ""}`}
       >
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <Link
             href="/writing/new"
             className={buttonVariants({ variant: "outline" })}

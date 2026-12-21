@@ -195,30 +195,32 @@ async function ProgressPage() {
                 <summary className="cursor-pointer text-xs text-muted-foreground">
                   Show as table
                 </summary>
-                <table className="mt-2 w-full text-xs">
-                  <thead className="text-left text-muted-foreground">
-                    <tr>
-                      <th className="py-1 font-medium">Date</th>
-                      {TEST_SKILLS.map((s) => (
-                        <th key={s} className="py-1 font-medium">
-                          {SKILL_LABELS[s]}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {bandData.map((d) => (
-                      <tr key={d.date} className="border-t">
-                        <td className="py-1">{formatDate(d.date)}</td>
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full min-w-[26rem] text-xs [&_td]:pr-3 [&_th]:pr-3">
+                    <thead className="text-left text-muted-foreground">
+                      <tr>
+                        <th className="py-1 font-medium">Date</th>
                         {TEST_SKILLS.map((s) => (
-                          <td key={s} className="py-1">
-                            {formatBand(d[s])}
-                          </td>
+                          <th key={s} className="py-1 font-medium">
+                            {SKILL_LABELS[s]}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {bandData.map((d) => (
+                        <tr key={d.date} className="border-t">
+                          <td className="py-1">{formatDate(d.date)}</td>
+                          {TEST_SKILLS.map((s) => (
+                            <td key={s} className="py-1">
+                              {formatBand(d[s])}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </details>
             </>
           )}
@@ -230,7 +232,7 @@ async function ProgressPage() {
           <CardTitle>Band summary</CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[32rem] text-sm [&_td]:pr-3 [&_th]:pr-3">
             <thead className="text-left text-xs text-muted-foreground">
               <tr>
                 <th className="py-1.5 font-medium">Skill</th>
@@ -310,36 +312,38 @@ async function ProgressPage() {
                 <summary className="cursor-pointer text-xs text-muted-foreground">
                   Show as table
                 </summary>
-                <table className="mt-2 w-full text-xs">
-                  <thead className="text-left text-muted-foreground">
-                    <tr>
-                      <th className="py-1 font-medium">Week of</th>
-                      {STUDY_SKILLS.map((s) => (
-                        <th key={s} className="py-1 font-medium">
-                          {SKILL_LABELS[s]}
-                        </th>
-                      ))}
-                      <th className="py-1 font-medium">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {weeks.map((w) => (
-                      <tr key={w.week} className="border-t">
-                        <td className="py-1">{formatDate(w.week)}</td>
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full min-w-[26rem] text-xs [&_td]:pr-3 [&_th]:pr-3">
+                    <thead className="text-left text-muted-foreground">
+                      <tr>
+                        <th className="py-1 font-medium">Week of</th>
                         {STUDY_SKILLS.map((s) => (
-                          <td key={s} className="py-1">
-                            {w[s] || "–"}
-                          </td>
+                          <th key={s} className="py-1 font-medium">
+                            {SKILL_LABELS[s]}
+                          </th>
                         ))}
-                        <td className="py-1 font-medium">
-                          {formatMinutes(
-                            STUDY_SKILLS.reduce((a, s) => a + w[s], 0),
-                          )}
-                        </td>
+                        <th className="py-1 font-medium">Total</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {weeks.map((w) => (
+                        <tr key={w.week} className="border-t">
+                          <td className="py-1">{formatDate(w.week)}</td>
+                          {STUDY_SKILLS.map((s) => (
+                            <td key={s} className="py-1">
+                              {w[s] || "–"}
+                            </td>
+                          ))}
+                          <td className="py-1 font-medium">
+                            {formatMinutes(
+                              STUDY_SKILLS.reduce((a, s) => a + w[s], 0),
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </details>
             </>
           )}

@@ -28,7 +28,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </a>
 
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col border-r bg-sidebar md:flex">
+      <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col border-r bg-sidebar lg:flex">
         <div className="flex flex-col gap-4 px-4 pt-5 pb-4">
           <Brand />
           <Suspense fallback={<div className="h-14 rounded-xl bg-muted" />}>
@@ -65,7 +65,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
-        <header className="sticky top-0 z-30 flex h-(--app-header-h) items-center justify-between gap-3 border-b bg-background/85 px-4 backdrop-blur-lg md:hidden">
+        <header className="sticky top-0 z-30 flex h-(--app-header-h) items-center justify-between gap-3 border-b bg-background/85 px-4 backdrop-blur-lg lg:hidden">
           <Brand />
           <div className="flex items-center gap-3">
             <div className="hidden sm:block">
@@ -77,7 +77,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main id="main" className="flex-1 px-4 pt-5 pb-28 md:px-10 md:pt-9 md:pb-12">
+        <main id="main" className="flex-1 px-4 pt-5 pb-28 sm:px-6 md:px-8 md:pt-7 lg:px-10 lg:pt-9 lg:pb-12">
           <div className="mx-auto max-w-6xl">
             <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
           </div>

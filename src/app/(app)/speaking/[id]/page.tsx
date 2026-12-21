@@ -53,7 +53,7 @@ async function SpeakingEntryPage({ params }: PageProps<"/speaking/[id]">) {
         title={`Speaking Part ${entry.part}`}
         description={`${formatDate(entry.date)}${entry.durationSeconds ? ` · ${formatClock(entry.durationSeconds)} speaking` : ""}`}
       >
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <Link
             href="/speaking/new"
             className={buttonVariants({ variant: "outline" })}
