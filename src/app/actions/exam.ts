@@ -18,47 +18,51 @@ import { rawToBand } from "@/lib/band";
 import { todayISO } from "@/lib/dates";
 import { countWords } from "@/lib/skills";
 import { EXAM_PHASES } from "@/lib/exam";
+import { getMockExam, mockExamId } from "@/lib/mock-exams";
 import type { FormState } from "./study-log";
 export async function startExam(
   _state: FormState,
   data: FormData,
 ): Promise<FormState> {
   const user = await getCurrentUser();
-  const parsed = z
-    .object({
-      listeningKey: z.string().max(100),
-      readingKey: z.string().max(100),
-      task1Prompt: z.string().trim().min(10).max(5000),
-      task2Prompt: z.string().trim().min(10).max(5000),
-    })
-    .safeParse(Object.fromEntries(data));
+  const parsed = z.coerce.number().int().min(1).max(40).safeParse(data.get("mockId"));
   if (!parsed.success)
-    return {
-      error: "Choose both sections and provide both Writing questions.",
-    };
-  const [listening, reading] = await Promise.all([
-    getExercise(parsed.data.listeningKey, user.id),
-    getExercise(parsed.data.readingKey, user.id),
-  ]);
-  if (
-    !listening ||
-    !reading ||
-    listening.skill !== "listening" ||
-    reading.skill !== "reading" ||
-    listening.content.questions.length !== 40 ||
-    reading.content.questions.length !== 40 ||
-    reading.testType !== user.testType
-  )
-    return {
-      error:
-        "Add a 40-question Listening set and a 40-question Reading set matching your test type first.",
-    };
+    return { error: "Choose a mock test from 1 to 40." };
+  const mock = getMockExam(parsed.data, user.testType)!;
   const [exam] = await db
     .insert(examSessions)
-    .values({ userId: user.id, testType: user.testType, ...parsed.data })
+    .values({
+      userId: user.id, testType: user.testType, stage: -1,
+      listeningKey: mock.listeningKey, readingKey: mock.readingKey,
+      task1Prompt: mock.task1Prompt, task2Prompt: mock.task2Prompt,
+    })
     .returning({ id: examSessions.id });
   revalidatePath("/exam");
   redirect(`/exam/${exam.id}`);
+}
+
+export async function beginExamSection(
+  id: number,
+  stage: number,
+): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!Number.isInteger(id) || id < 1 || !Number.isInteger(stage) || stage < 0 || stage > 2)
+    return { error: "Choose a valid section." };
+  const exam = await db.query.examSessions.findFirst({
+    where: and(eq(examSessions.id, id), eq(examSessions.userId, user.id)),
+  });
+  if (!exam || !mockExamId(exam.listeningKey)) return { error: "Mock test not found." };
+  const finished = [exam.listeningAttemptId, exam.readingAttemptId, exam.task1EntryId];
+  if (exam.completed || finished[stage]) return { error: "This section has already been submitted." };
+  if (exam.stage === stage) redirect(`/exam/${id}`);
+  if (exam.stage !== -1) return { error: "Finish your active section before starting another one." };
+  const claimed = await db.update(examSessions)
+    .set({ stage, phaseStartedAt: new Date() })
+    .where(and(eq(examSessions.id, id), eq(examSessions.userId, user.id), eq(examSessions.stage, -1)))
+    .returning({ id: examSessions.id });
+  if (!claimed.length) return { error: "A section was already started. Reload to continue." };
+  revalidatePath("/exam");
+  redirect(`/exam/${id}`);
 }
 export async function advanceExam(
   id: number,
@@ -100,13 +104,18 @@ export async function advanceExam(
       : null;
   if (stage < 2 && !exercise)
     return { error: "Source material could not be found." };
+  const catalogExam = mockExamId(exam.listeningKey) !== null;
+  const completed = catalogExam
+    ? Boolean((stage === 0 || exam.listeningAttemptId) &&
+        (stage === 1 || exam.readingAttemptId) && (stage === 2 || exam.task1EntryId))
+    : stage === 2;
   await db.transaction(async (tx) => {
     const claimed = await tx
       .update(examSessions)
       .set({
-        stage: stage + 1,
+        stage: catalogExam ? -1 : stage + 1,
         phaseStartedAt: new Date(),
-        completed: stage === 2,
+        completed,
       })
       .where(
         and(

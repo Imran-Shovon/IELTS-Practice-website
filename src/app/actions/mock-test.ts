@@ -20,6 +20,7 @@ import {
   type MockFeedback,
 } from "@/lib/ai";
 import { getAiConfig } from "@/lib/ai-config";
+import { getMockExam } from "@/lib/mock-exams";
 import {
   SPEAKING_PART1,
   SPEAKING_PART2,
@@ -76,11 +77,13 @@ function fallbackQuestion(part: 1 | 2 | 3, index: number, asked: string) {
   );
 }
 
-export async function startMockTest(): Promise<{
+export async function startMockTest(mockId?: number): Promise<{
   id: number;
   line: ExaminerLine;
 }> {
   const { userId } = await verifySession();
+  const catalogMock = mockId === undefined ? null : getMockExam(mockId, "academic");
+  if (mockId !== undefined && !catalogMock) throw new Error("Choose a mock test from 1 to 40.");
   const first = MOCK_STEPS[0];
   if (first.kind !== "fixed")
     throw new Error("Mock test must start with a fixed line");
@@ -101,8 +104,8 @@ export async function startMockTest(): Promise<{
     .values({
       userId,
       date: todayISO(),
-      cueCard: pickRandom(freshCards.length ? freshCards : SPEAKING_PART2),
-      p1Topic: pickRandom(PART1_TOPICS),
+      cueCard: catalogMock?.cueCard ?? pickRandom(freshCards.length ? freshCards : SPEAKING_PART2),
+      p1Topic: catalogMock?.speakingTopic ?? pickRandom(PART1_TOPICS),
       turns: [{ role: "examiner", part: first.part, text: first.text }],
     })
     .returning({ id: mockTests.id });

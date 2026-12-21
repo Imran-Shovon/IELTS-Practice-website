@@ -2,67 +2,52 @@ import { withPageSuspense } from "@/components/page-boundary";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { exercises, examSessions } from "@/db/schema";
+import { examSessions } from "@/db/schema";
 import { getCurrentUser } from "@/lib/dal";
+import { MOCK_EXAMS, mockExamId } from "@/lib/mock-exams";
 import { PageHeader } from "@/components/page-header";
 import { ExamForm } from "./start-form";
-export const metadata = { title: "Full mock exam" };
+
+export const metadata = { title: "40 mock tests" };
+
 async function ExamPage() {
   const user = await getCurrentUser();
-  const [sets, sessions] = await Promise.all([
-    db.select().from(exercises).where(eq(exercises.userId, user.id)),
-    db
-      .select()
-      .from(examSessions)
-      .where(eq(examSessions.userId, user.id))
-      .orderBy(desc(examSessions.id))
-      .limit(15),
-  ]);
+  const sessions = await db.select().from(examSessions)
+    .where(eq(examSessions.userId, user.id)).orderBy(desc(examSessions.id)).limit(15);
   return (
     <>
-      <PageHeader
-        title="Full mock exam"
-        description="Listening → Reading → Writing, with a running timer and saved section results."
-      />
-      <div className="mb-5 rounded-xl border bg-card p-4 text-sm">
-        <p>
-          This practice mode allows 30 minutes for Listening, 60 for Reading and
-          60 for Writing. Both Writing tasks share one timer. Sections advance
-          when time expires; you can also finish a section early.
-        </p>
-        <p className="mt-2 text-muted-foreground">
-          Use full material that you have permission to use. Actual Listening
-          timing and answer-transfer rules depend on test delivery. Speaking is
-          practised separately. Keep any Task 1 source image open beside the
-          exam.
-        </p>
+      <PageHeader title="Mock tests"
+        description="Choose any of the 40 mock tests, then choose the section you want to take." />
+      <div className="mb-6 rounded-xl border bg-card p-4 text-sm text-muted-foreground">
+        <p>{user.testType === "academic" ? "Academic" : "General Training"} · 40 tests · Listening, Reading, Writing and Speaking</p>
+        <p className="mt-2">Each test has fixed questions. Take sections in any order, with a separate timer and saved results for each section.</p>
       </div>
-      <ExamForm
-        sets={sets
-          .filter(
-            (s) =>
-              s.content.questions.length === 40 &&
-              (s.skill === "listening" || s.testType === user.testType),
-          )
-          .map((s) => ({
-            key: `custom-${s.id}`,
-            title: s.title,
-            skill: s.skill,
-          }))}
-        testType={user.testType}
-      />
-      <h2 className="mt-8 mb-3 font-semibold">Your mock sessions</h2>
-      <div className="space-y-2">
-        {sessions.map((s) => (
-          <Link
-            key={s.id}
-            href={`/exam/${s.id}`}
-            className="block rounded-xl border bg-card p-4 text-sm"
-          >
-            Mock #{s.id} · {s.completed ? "Review results" : "Continue session"}
-          </Link>
+      {sessions.length > 0 && (
+        <section className="mb-8">
+          <h2 className="mb-3 font-semibold">Your recent attempts</h2>
+          <div className="flex gap-3 overflow-x-auto pb-2">
+            {sessions.map((s) => (
+              <Link key={s.id} href={`/exam/${s.id}`}
+                className="min-w-48 rounded-xl border bg-card p-4 text-sm hover:border-primary">
+                <p className="font-medium">{mockExamId(s.listeningKey) ? `Mock Test ${mockExamId(s.listeningKey)}` : `Mock #${s.id}`}</p>
+                <p className="mt-1 text-muted-foreground">Attempt #{s.id} · {s.completed ? "Review results" : "Continue"}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {MOCK_EXAMS.map((mock) => (
+          <article key={mock.id} className="min-w-0 rounded-xl border bg-card p-5">
+            <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">{user.testType === "academic" ? "Academic" : "General Training"}</p>
+            <h2 className="text-lg font-semibold">{mock.title}</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Listening · Reading · Writing · Speaking</p>
+            <p className="mt-2 text-xs text-muted-foreground">40 Listening questions · 40 Reading questions · 2 Writing tasks</p>
+            <ExamForm mockId={mock.id} />
+          </article>
         ))}
       </div>
+      <p className="mt-6 text-xs text-muted-foreground">Original practice material with synthetic Listening audio. Some passages and questions recur across tests. Speaking results are saved in the Speaking section.</p>
     </>
   );
 }

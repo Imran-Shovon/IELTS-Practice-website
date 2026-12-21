@@ -30,6 +30,79 @@ const { weightedWritingBand } = require("../src/lib/exam.ts");
 const { mistakeReviewInterval } = require("../src/lib/srs.ts");
 const { validImageData } = require("../src/lib/uploads.ts");
 const schema = require("../src/db/schema.ts");
+const { EXAM_MATERIALS, EXAM_MATERIAL_BY_KEY } = require("../src/lib/exam-materials.ts");
+const { MOCK_EXAMS, MOCK_EXAM_MATERIALS, MOCK_EXAM_MATERIAL_BY_KEY, getMockExam, mockExamId } = require("../src/lib/mock-exams.ts");
+
+test("40 numbered mocks have stable, distinct 40-question sections and fixed Writing and Speaking tasks", () => {
+  assert.deepEqual(MOCK_EXAMS.map((m) => m.id), Array.from({ length: 40 }, (_, i) => i + 1));
+  assert.equal(MOCK_EXAM_MATERIALS.length, 120);
+  assert.equal(MOCK_EXAM_MATERIAL_BY_KEY.size, 120);
+  for (const type of ["academic", "general"]) {
+    const listeningSets = new Set();
+    const readingSets = new Set();
+    const writingSets = new Set();
+    for (const { id } of MOCK_EXAMS) {
+      const mock = getMockExam(id, type);
+      assert.equal(mockExamId(mock.listeningKey), id);
+      assert.deepEqual(getMockExam(id, type), mock);
+      assert.ok(mock.task1Prompt.length >= 10 && mock.task2Prompt.length >= 10 && mock.cueCard.length >= 10);
+      writingSets.add(mock.task1Prompt + mock.task2Prompt);
+      for (const key of [mock.listeningKey, mock.readingKey]) {
+        const exercise = MOCK_EXAM_MATERIAL_BY_KEY.get(key);
+        assert.ok(exercise, key);
+        assert.equal(exercise.content.questions.length, 40, key);
+        const answers = exercise.content.questions.map((q) => q.answers[0]);
+        assert.equal(gradeAnswers(exercise.content, answers).filter((q) => q.correct).length, 40);
+        assert.equal(gradeAnswers(exercise.content, []).filter((q) => q.correct).length, 0);
+        assert.ok(publicExercise(exercise).content.questions.every((q) => !("answers" in q) && !("explanation" in q)));
+        if (exercise.skill === "listening") listeningSets.add(exercise.content.transcript);
+        else {
+          assert.equal(exercise.testType, type);
+          readingSets.add(exercise.content.passage);
+        }
+      }
+    }
+    assert.equal(listeningSets.size, 40);
+    assert.equal(readingSets.size, 40);
+    assert.equal(writingSets.size, 40);
+  }
+  for (const id of [0, 41, -1, 1.5, NaN, Infinity]) assert.equal(getMockExam(id, "academic"), null);
+  for (const key of ["custom-1", "mock-41-listening", "mock-0-listening", "mock-1-reading-academic"])
+    assert.equal(mockExamId(key), null);
+});
+
+test("built-in exams offer complete, gradeable Listening and both Reading test types", () => {
+  assert.equal(EXAM_MATERIAL_BY_KEY.size, EXAM_MATERIALS.length);
+  for (const type of ["academic", "general"]) {
+    assert.ok(EXAM_MATERIALS.some((e) => e.skill === "reading" && e.testType === type));
+  }
+  assert.ok(EXAM_MATERIALS.filter((e) => e.skill === "listening").length >= 3);
+  for (const exercise of EXAM_MATERIALS) {
+    assert.equal(exercise.content.questions.length, 40, exercise.key);
+    const correct = exercise.content.questions.map((q) => {
+      assert.ok(q.question && q.explanation && q.answers.length);
+      return q.answers[0];
+    });
+    assert.equal(gradeAnswers(exercise.content, correct).filter((q) => q.correct).length, 40);
+    assert.equal(gradeAnswers(exercise.content, []).filter((q) => q.correct).length, 0);
+    for (const question of publicExercise(exercise).content.questions) {
+      assert.equal("answers" in question, false);
+      assert.equal("explanation" in question, false);
+    }
+    assert.equal("transcript" in publicExercise(exercise).content, false);
+    if (exercise.skill === "listening") {
+      assert.ok(exercise.content.transcript.includes("Narrator: Part 4."));
+      assert.match(exercise.content.passage, /Questions 31–40/);
+      assert.ok(exercise.content.questions[30].question.startsWith("Part 4:"));
+    } else {
+      assert.match(exercise.content.passage, /Questions 27–40/);
+      assert.ok(exercise.content.questions[26].question.startsWith("Part 3:"));
+    }
+  }
+  // Building full exams must not change the shorter source drills.
+  const { readingP3 } = require("../src/lib/drills/reading-p3.ts");
+  assert.ok(readingP3.every((e) => e.content.questions.length === 13));
+});
 
 test("answer grading accepts explicit alternatives and normalizes case/spacing without fuzzy credit", () => {
   const exercise = STARTER_EXERCISES.find((e) => e.key === "library-visit");

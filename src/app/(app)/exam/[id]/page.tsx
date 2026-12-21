@@ -11,10 +11,14 @@ import { weightedWritingBand } from "@/lib/exam";
 import { PageHeader } from "@/components/page-header";
 import { ClientOnly } from "@/components/client-only";
 import { ExamRunner } from "./runner";
+import { mockExamId } from "@/lib/mock-exams";
+import { SectionMenu } from "./section-menu";
 async function ExamSessionPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ overview?: string }>;
 }) {
   const user = await getCurrentUser();
   const id = Number((await params).id);
@@ -22,6 +26,10 @@ async function ExamSessionPage({
     where: and(eq(examSessions.id, id), eq(examSessions.userId, user.id)),
   });
   if (!exam) notFound();
+  const catalogId = mockExamId(exam.listeningKey);
+  const { overview } = await searchParams;
+  if (catalogId && (exam.stage === -1 || overview === "1"))
+    return <SectionMenu exam={exam} mockId={catalogId} />;
   if (exam.completed) {
     const [listening, reading, task1, task2] = await Promise.all([
       db.query.exerciseAttempts.findFirst({
@@ -120,7 +128,8 @@ async function ExamSessionPage({
   return (
     <>
       <PageHeader
-        title={`Mock #${id}`}
+        title={catalogId ? `Mock Test ${catalogId}: ${exam.stage === 0 ? "Listening" : exam.stage === 1 ? "Reading" : "Writing"}` : `Mock #${id}`}
+        back={catalogId ? { href: `/exam/${id}?overview=1`, label: "Choose sections" } : undefined}
         description="Your timer continues across reloads. Answers are saved in this browser until each section is submitted."
       />
       <ClientOnly>
@@ -133,6 +142,7 @@ async function ExamSessionPage({
           exercise={exercise ? publicExercise(exercise) : null}
           task1Prompt={exam.task1Prompt}
           task2Prompt={exam.task2Prompt}
+          selectableSections={Boolean(catalogId)}
         />
       </ClientOnly>
     </>

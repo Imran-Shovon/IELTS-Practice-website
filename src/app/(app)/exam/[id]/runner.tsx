@@ -9,6 +9,8 @@ import type { PublicExercise } from "@/lib/practice";
 import { PracticeMaterial } from "@/components/practice-material";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/form";
+import { VISUAL_TASKS } from "@/lib/writing-tasks";
+import { TaskVisual } from "@/components/task-visual";
 type Draft = { answers: string[]; task1: string; task2: string };
 export function ExamRunner({
   id,
@@ -18,6 +20,7 @@ export function ExamRunner({
   exercise,
   task1Prompt,
   task2Prompt,
+  selectableSections = false,
 }: {
   id: number;
   userId: number;
@@ -26,6 +29,7 @@ export function ExamRunner({
   exercise: PublicExercise | null;
   task1Prompt: string;
   task2Prompt: string;
+  selectableSections?: boolean;
 }) {
   const key = `ielts-exam-${userId}-${id}-${stage}`;
   const [draft, setDraft] = useState<Draft>(() => {
@@ -94,7 +98,7 @@ export function ExamRunner({
     <div className="space-y-5">
       <div className="sticky top-0 z-20 flex items-center justify-between gap-3 rounded-xl border bg-background p-4">
         <span className="font-semibold">
-          {stage + 1}/3 · {EXAM_PHASES[stage].title}
+          {selectableSections ? EXAM_PHASES[stage].title : `${stage + 1}/3 · ${EXAM_PHASES[stage].title}`}
         </span>
         <span className="font-mono text-xl">{formatClock(remaining)}</span>
         <Button
@@ -111,7 +115,7 @@ export function ExamRunner({
           </p>
           <div className="flex gap-3">
             <Button disabled={pending} onClick={submit}>
-              Submit and continue
+              {selectableSections ? "Submit section" : "Submit and continue"}
             </Button>
             <Button variant="outline" onClick={() => setConfirm(false)}>
               Keep working
@@ -163,6 +167,7 @@ export function ExamRunner({
               <p className="text-sm whitespace-pre-wrap">
                 {i === 0 ? task1Prompt : task2Prompt}
               </p>
+              {i === 0 && <TaskVisual id={VISUAL_TASKS.find((t) => t.prompt === task1Prompt.replace(/\r\n?/g, "\n"))?.id} />}
               <textarea
                 aria-label={`Task ${i + 1} essay`}
                 value={draft[task]}

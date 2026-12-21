@@ -18,7 +18,7 @@ type Bubble = { role: "examiner" | "candidate"; text: string };
 const PART_LABELS: Record<Part, string> = { 0: "Introduction", 1: "Part 1", 2: "Part 2", 3: "Part 3" };
 const PREP_SECONDS = 60;
 
-export function MockTest({ aiOn }: { aiOn: boolean }) {
+export function MockTest({ aiOn, mockId }: { aiOn: boolean; mockId?: number }) {
   const router = useRouter();
   const [speechSupported] = useState(() => Boolean(getRecognitionCtor()));
   const [phase, setPhase] = useState<Phase>("ready");
@@ -92,7 +92,7 @@ export function MockTest({ aiOn }: { aiOn: boolean }) {
     }
     setPhase("thinking");
     try {
-      const { id, line } = await startMockTest();
+      const { id, line } = await startMockTest(mockId);
       testId.current = id;
       await play(line);
     } catch {

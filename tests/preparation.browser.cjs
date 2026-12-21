@@ -305,14 +305,13 @@ async function createUser(suffix) {
       });
       setKeys.push(`custom-${result.rows[0].id}`);
     }
-    await page.goto(`${origin}/exam`);
-    await page.locator('select[name="listeningKey"]').selectOption(setKeys[0]);
-    await page.locator('select[name="readingKey"]').selectOption(setKeys[1]);
-    await page
-      .getByRole("button", { name: "Start mock exam", exact: true })
-      .click();
-    await page.waitForURL(/\/exam\/\d+$/);
-    const examId = Number(page.url().split("/").at(-1));
+    // Preserve coverage for sessions created before the numbered catalog.
+    const legacyExam = await db.execute({
+      sql: "INSERT INTO exam_sessions(user_id,test_type,listening_key,reading_key,task1_prompt,task2_prompt) VALUES(?,'academic',?,?,?,?) RETURNING id",
+      args: [userId, ...setKeys, "Summarise the information in this table.", "Discuss the advantages of public transport."],
+    });
+    const examId = Number(legacyExam.rows[0].id);
+    await page.goto(`${origin}/exam/${examId}`);
     for (let i = 0; i < 40; i++)
       await page
         .locator('input[maxlength="500"]')
