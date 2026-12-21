@@ -310,7 +310,7 @@ export const grammarAttempts = sqliteTable(
     total: integer("total").notNull(),
     seconds: integer("seconds").notNull(),
     results: text("results", { mode: "json" })
-      .$type<{ answer: string; correct: boolean }[]>()
+      .$type<{ answer: string; correct: boolean; slug?: string; index?: number }[]>()
       .notNull(),
     createdAt: createdAt(),
   },

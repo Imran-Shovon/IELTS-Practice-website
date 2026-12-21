@@ -3,7 +3,15 @@
  * apostrophes and final punctuation, so list every acceptable variant
  * (contractions and full forms, e.g. "has not" and "hasn't").
  */
-export type GrammarExercise =
+type Base = {
+  /**
+   * Exact marking: punctuation and capital letters count (spacing and curly
+   * quotes still do not). Use only in punctuation / capital-letter lessons.
+   */
+  exact?: boolean;
+};
+
+export type GrammarExercise = Base & (
   /** Choose the correct form. `answer` is the index of the right option. */
   | { kind: "choose"; prompt: string; options: string[]; answer: number; explain: string }
   /** Fill the gap. `prompt` contains "___" once, often with a base-verb hint, e.g. "She ___ (live) here since 2019." */
@@ -13,7 +21,8 @@ export type GrammarExercise =
   /** Rewrite the sentence following `instruction`; `answers` are full sentences. */
   | { kind: "rewrite"; prompt: string; instruction: string; answers: string[]; explain: string }
   /** Put the words in order. `words` are shown shuffled; `answers` are full sentences. */
-  | { kind: "order"; words: string[]; answers: string[]; explain: string };
+  | { kind: "order"; words: string[]; answers: string[]; explain: string }
+);
 
 export type GrammarLesson = {
   /** URL slug, e.g. "present-perfect". */

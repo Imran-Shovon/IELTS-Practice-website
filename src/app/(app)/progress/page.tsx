@@ -1,5 +1,6 @@
 import { withPageSuspense } from "@/components/page-boundary";
-import { ChartLine } from "lucide-react";
+import { ArrowRight, ChartLine } from "lucide-react";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { and, asc, eq, gte } from "drizzle-orm";
 import { db } from "@/db";
@@ -29,6 +30,8 @@ import {
   type WeekPoint,
 } from "./charts";
 import { eligibleResult } from "@/lib/readiness";
+import { grammarReviewState } from "@/lib/grammar/review";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Progress" };
 
@@ -60,7 +63,8 @@ async function ProgressPage() {
   const today = todayISO();
   const firstWeek = addDays(weekStart(today), -7 * (WEEKS - 1));
 
-  const [tests, sessions] = await Promise.all([
+  const [grammar, tests, sessions] = await Promise.all([
+    grammarReviewState(user.id),
     db
       .select()
       .from(practiceTests)
@@ -347,6 +351,48 @@ async function ProgressPage() {
               </details>
             </>
           )}
+        </CardContent>
+      </Card>
+
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>Grammar</CardTitle>
+          <CardDescription>
+            A lesson is mastered at 80% or more in its practice.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="grid grid-cols-3 gap-3">
+            <Stat
+              label="Mastered"
+              value={`${grammar.mastered} / ${grammar.total}`}
+              tone={grammar.mastered ? "good" : "default"}
+            />
+            <Stat label="In progress" value={grammar.started - grammar.mastered} />
+            <Stat label="Reviews due" value={grammar.due.length} />
+          </div>
+          <div
+            className="h-2 overflow-hidden rounded-full bg-muted"
+            role="img"
+            aria-label={`${grammar.mastered} of ${grammar.total} grammar lessons mastered`}
+          >
+            <div
+              className="h-full rounded-full bg-primary"
+              style={{ width: `${(grammar.mastered / grammar.total) * 100}%` }}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {grammar.next && (
+              <Link href={`/grammar/${grammar.next.slug}`} className={buttonVariants({ variant: "outline" })}>
+                {grammar.next.started ? "Continue" : "Next"}: {grammar.next.title} <ArrowRight />
+              </Link>
+            )}
+            {grammar.due.length > 0 && (
+              <Link href="/grammar/review" className={buttonVariants({ variant: "outline" })}>
+                Review {grammar.due.length} mistake{grammar.due.length === 1 ? "" : "s"}
+              </Link>
+            )}
+          </div>
         </CardContent>
       </Card>
 

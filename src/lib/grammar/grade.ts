@@ -15,14 +15,26 @@ export function answerKey(value: string): string {
     .trim();
 }
 
+/** Exact key: only spacing and quote/apostrophe styles are normalised. */
+export function exactKey(value: string): string {
+  return value
+    .normalize("NFKC")
+    .replace(/[’‘`]/g, "'")
+    .replace(/[“”]/g, "\"")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([.,!?;:])/g, "$1")
+    .trim();
+}
+
 export function acceptedAnswers(ex: GrammarExercise): string[] {
   return ex.kind === "choose" ? [ex.options[ex.answer]] : ex.answers;
 }
 
 export function isCorrect(ex: GrammarExercise, answer: string): boolean {
   if (ex.kind === "choose") return answer === String(ex.answer);
-  const key = answerKey(answer);
-  return key !== "" && ex.answers.some((a) => answerKey(a) === key);
+  const keyOf = ex.exact ? exactKey : answerKey;
+  const key = keyOf(answer);
+  return key !== "" && ex.answers.some((a) => keyOf(a) === key);
 }
 
 export const MASTERY = 0.8;

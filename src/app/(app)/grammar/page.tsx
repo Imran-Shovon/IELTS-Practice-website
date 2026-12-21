@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { eq, sql } from "drizzle-orm";
-import { ArrowRight, CircleCheck, CircleDashed, CircleDot } from "lucide-react";
+import { ArrowRight, CircleCheck, CircleDashed, CircleDot, ClipboardCheck, History } from "lucide-react";
 import { db } from "@/db";
 import { grammarAttempts } from "@/db/schema";
 import { verifySession } from "@/lib/dal";
 import { GRAMMAR_LESSONS } from "@/lib/grammar";
 import { GRAMMAR_UNITS } from "@/lib/grammar/units";
 import { MASTERY } from "@/lib/grammar/grade";
+import { grammarReviewState } from "@/lib/grammar/review";
 import { withPageSuspense } from "@/components/page-boundary";
 import { PageHeader, StatTile } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -31,6 +32,7 @@ async function GrammarPage() {
     .where(eq(grammarAttempts.userId, userId))
     .groupBy(grammarAttempts.lessonSlug);
   const bySlug = new Map(rows.map((r) => [r.slug, r]));
+  const review = await grammarReviewState(userId);
   const status = (slug: string) => {
     const r = bySlug.get(slug);
     return !r ? "new" : r.best >= MASTERY ? "mastered" : "started";
@@ -60,6 +62,43 @@ async function GrammarPage() {
         <StatTile label="Mastered" value={`${mastered} / ${GRAMMAR_LESSONS.length}`} tone={mastered ? "good" : "default"} />
         <StatTile label="In progress" value={started} />
         <StatTile label="Not started" value={GRAMMAR_LESSONS.length - mastered - started} />
+      </div>
+
+      <div className="mb-6 grid gap-3 sm:grid-cols-2">
+        <Link
+          href="/grammar/review"
+          className="flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/60"
+        >
+          <History aria-hidden className={cn("size-5 shrink-0", review.due.length ? "text-primary" : "text-muted-foreground")} />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">
+              {review.due.length
+                ? `Review ${review.due.length} past mistake${review.due.length === 1 ? "" : "s"}`
+                : "Review past mistakes"}
+            </span>
+            <span className="block text-sm text-muted-foreground">
+              {review.due.length
+                ? "Questions you missed come back a day later."
+                : review.waiting
+                  ? `${review.waiting} will be ready tomorrow.`
+                  : "Nothing due. Missed questions come back here."}
+            </span>
+          </span>
+          <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </Link>
+        <Link
+          href="/grammar/check"
+          className="flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/60"
+        >
+          <ClipboardCheck aria-hidden className="size-5 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">Grammar check</span>
+            <span className="block text-sm text-muted-foreground">
+              One question per lesson shows which lessons to study first.
+            </span>
+          </span>
+          <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </Link>
       </div>
 
       <div className="flex flex-col gap-4">

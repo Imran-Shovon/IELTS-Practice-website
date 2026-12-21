@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { GrammarPractice, SpeakButton } from "./grammar-practice";
+import { GrammarWriting } from "./grammar-writing";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -168,6 +169,10 @@ async function GrammarLessonPage({ params }: Props) {
           exercises={lesson.exercises.map(publicExercise)}
           nextLesson={next ? { slug: next.slug, title: next.title } : undefined}
         />
+      </section>
+
+      <section className="mt-6" aria-label="Write your own sentences">
+        <GrammarWriting slug={lesson.slug} title={lesson.title} />
       </section>
     </>
   );

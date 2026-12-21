@@ -75,13 +75,13 @@ Each lesson has 10–15 exercises of five types:
 
 ## 6. Phases
 
-### Phase 1
+### Phase 1 — done
 - The Grammar section, the lesson page and all five exercise types.
 - Lessons: **Unit 1 (all 12 tenses)**, plus articles and subject–verb agreement.
 - Progress tracking.
 - Deploy.
 
-### Phase 2
+### Phase 2 — done (36 lessons; missed questions return for review after about a day)
 - **Units 2–6.**
 - **The placement check.**
 - **Grammar review.**

@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, RotateCcw, Undo2, Volume2, X } from "lucide-react";
-import { checkGrammarAnswer, saveGrammarAttempt, type CheckResult } from "@/app/actions/grammar";
+import { checkGrammarAnswer, saveGrammarAttempt, saveGrammarReview, type CheckResult } from "@/app/actions/grammar";
 import type { PublicExercise } from "@/lib/grammar";
 import { MASTERY } from "@/lib/grammar/grade";
 import { speakText } from "@/lib/speech";
@@ -40,25 +40,33 @@ export function SpeakButton({ text }: { text: string }) {
 
 type Done = CheckResult & { given: string; display: string };
 
+/** A lesson practice (slug) or a review of past mistakes (refs: one per exercise). */
 export function GrammarPractice({
   slug,
+  refs,
   exercises,
   nextLesson,
+  autoStart = false,
 }: {
-  slug: string;
+  slug?: string;
+  refs?: { slug: string; index: number; lesson: string }[];
   exercises: PublicExercise[];
   nextLesson?: { slug: string; title: string };
+  autoStart?: boolean;
 }) {
-  const [phase, setPhase] = useState<"intro" | "quiz" | "done">("intro");
+  const review = Boolean(refs);
+  const [phase, setPhase] = useState<"intro" | "quiz" | "done">(autoStart ? "quiz" : "intro");
   const [idx, setIdx] = useState(0);
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(
+    autoStart && exercises[0]?.kind === "correct" ? exercises[0].prompt : "",
+  );
   const [picked, setPicked] = useState<number[]>([]);
   const [feedback, setFeedback] = useState<Done | null>(null);
   const [results, setResults] = useState<Done[]>([]);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<{ score: number; total: number } | null>(null);
   const [pending, start] = useTransition();
-  const startedAt = useRef(0);
+  const startedAt = useRef(autoStart ? Date.now() : 0);
 
   const ex = exercises[idx];
 
@@ -85,7 +93,9 @@ export function GrammarPractice({
   function check() {
     if (!answer.trim() || feedback) return;
     start(async () => {
-      const r = await checkGrammarAnswer(slug, idx, answer);
+      const r = refs
+        ? await checkGrammarAnswer(refs[idx].slug, refs[idx].index, answer)
+        : await checkGrammarAnswer(slug!, idx, answer);
       if ("error" in r) return setError(r.error);
       const done = { ...r, given: answer, display };
       setFeedback(done);
@@ -97,11 +107,14 @@ export function GrammarPractice({
     if (idx + 1 < exercises.length) return load(idx + 1);
     start(async () => {
       const seconds = Math.round((Date.now() - startedAt.current) / 1000);
-      const r = await saveGrammarAttempt(
-        slug,
-        results.map((d) => d.given),
-        seconds,
-      );
+      const given = results.map((d) => d.given);
+      const r = refs
+        ? await saveGrammarReview(
+            refs.map(({ slug, index }) => ({ slug, index })),
+            given,
+            seconds,
+          )
+        : await saveGrammarAttempt(slug!, given, seconds);
       if ("error" in r) setError(r.error);
       else setSaved({ score: r.score, total: r.total });
       setPhase("done");
@@ -138,16 +151,24 @@ export function GrammarPractice({
                 {score} / {total}
               </p>
               <p className={cn("text-sm", mastered ? "text-success" : "text-muted-foreground")}>
-                {mastered
+                {review
+                  ? "Correct answers leave your review list. Missed ones come back tomorrow."
+                  : mastered
                   ? "Mastered — well done."
                   : `You need ${Math.ceil(total * MASTERY)} to master this lesson. Read the mistakes below and try again.`}
               </p>
               {error && <p className="text-sm text-destructive">{error}</p>}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={begin}>
-                <RotateCcw /> Practise again
-              </Button>
+              {review ? (
+                <Link href="/grammar" className={buttonVariants({ variant: "outline" })}>
+                  Back to Grammar
+                </Link>
+              ) : (
+                <Button variant="outline" onClick={begin}>
+                  <RotateCcw /> Practise again
+                </Button>
+              )}
               {nextLesson && (
                 <Link href={`/grammar/${nextLesson.slug}`} className={buttonVariants()}>
                   Next: {nextLesson.title} <ArrowRight />
@@ -192,7 +213,10 @@ export function GrammarPractice({
             {idx + 1} / {exercises.length}
           </span>
         </div>
-        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{KIND_LABEL[ex.kind]}</p>
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {KIND_LABEL[ex.kind]}
+          {refs && <span className="normal-case tracking-normal"> · {refs[idx].lesson}</span>}
+        </p>
 
         <form
           onSubmit={(e) => {

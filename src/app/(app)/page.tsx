@@ -14,6 +14,7 @@ import {
   PenLine,
   BookOpenText,
   Sparkles,
+  SpellCheck,
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
@@ -29,6 +30,7 @@ import {
 import { readinessBySkill } from "@/lib/readiness";
 import { getCurrentUser } from "@/lib/dal";
 import { dailyWordsToday } from "@/lib/daily-words";
+import { grammarReviewState } from "@/lib/grammar/review";
 import {
   addDays,
   currentHour,
@@ -161,7 +163,10 @@ async function TodayPage() {
   );
   const overall = known.length === 4 ? overallBand(known) : null;
 
-  const daily = await dailyWordsToday(user.id);
+  const [daily, grammar] = await Promise.all([
+    dailyWordsToday(user.id),
+    grammarReviewState(user.id),
+  ]);
   const tasks = planToday({
     hasExamDate: !!user.examDate,
     dueWords,
@@ -172,6 +177,7 @@ async function TodayPage() {
     today,
     openMistakes,
     minutesLeft: Math.max(0, goal - todayMinutes),
+    grammar: { due: grammar.due.length, next: grammar.next },
   });
 
   const hour = currentHour();
@@ -512,6 +518,7 @@ function planToday(d: {
   today: string;
   openMistakes: number;
   minutesLeft: number;
+  grammar: { due: number; next: { slug: string; title: string; started: boolean } | null };
 }): Task[] {
   const tasks: Task[] = [];
   if (!d.hasExamDate) {
@@ -590,6 +597,24 @@ function planToday(d: {
       icon: SKILL_ICON[focus],
       color: SKILL_COLORS[focus],
       detail: why,
+    });
+  }
+
+  if (d.grammar.due > 0) {
+    tasks.push({
+      icon: SpellCheck,
+      title: `Review ${d.grammar.due} grammar mistake${d.grammar.due === 1 ? "" : "s"}`,
+      detail: `About ${Math.max(2, Math.ceil(Math.min(d.grammar.due, 15) * 0.5))} min · questions you missed before`,
+      href: "/grammar/review",
+      cta: "Review",
+    });
+  } else if (d.grammar.next) {
+    tasks.push({
+      icon: SpellCheck,
+      title: `Grammar: ${d.grammar.next.title}`,
+      detail: "About 15 min · short lesson and 12 practice questions",
+      href: `/grammar/${d.grammar.next.slug}`,
+      cta: d.grammar.next.started ? "Continue" : "Start",
     });
   }
 

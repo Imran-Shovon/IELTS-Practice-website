@@ -1,9 +1,16 @@
 import "server-only";
+import { connectingLessons } from "./connecting";
 import { coreLessons } from "./core";
 import { futureLessons } from "./future";
+import { mechanicsLessons } from "./mechanics";
+import { nounLessons } from "./nouns";
 import { pastLessons } from "./past";
 import { presentLessons } from "./present";
+import { sentenceLessons } from "./sentences";
+import { isCorrect } from "./grade";
 import type { GrammarExercise, GrammarLesson } from "./types";
+import { verbLessonsA } from "./verbs-a";
+import { verbLessonsB } from "./verbs-b";
 
 const UNIT_ORDER = [1, 2, 3, 4, 5, 6] as const;
 const TENSE_ORDER = [
@@ -22,7 +29,19 @@ const TENSE_ORDER = [
   "tense-review",
 ];
 
-const ALL: GrammarLesson[] = [...presentLessons, ...pastLessons, ...futureLessons, ...coreLessons];
+// Within a unit, lessons not in TENSE_ORDER keep this order.
+const ALL: GrammarLesson[] = [
+  ...presentLessons,
+  ...pastLessons,
+  ...futureLessons,
+  ...sentenceLessons,
+  ...nounLessons,
+  ...verbLessonsA,
+  ...verbLessonsB,
+  ...connectingLessons,
+  ...mechanicsLessons,
+  ...coreLessons,
+];
 
 /** Every lesson in study order: by unit, tenses in their natural order. */
 export const GRAMMAR_LESSONS: GrammarLesson[] = UNIT_ORDER.flatMap((u) =>
@@ -63,7 +82,14 @@ export function publicExercise(ex: GrammarExercise, index: number): PublicExerci
       return { kind: ex.kind, prompt: ex.prompt };
     case "rewrite":
       return { kind: "rewrite", prompt: ex.prompt, instruction: ex.instruction };
-    case "order":
-      return { kind: "order", words: shuffled(ex.words, index * 7919 + ex.words.length * 31) };
+    case "order": {
+      // Reshuffle until the order shown is not itself an accepted answer.
+      let words = ex.words;
+      for (let k = 0; k < 20; k++) {
+        words = shuffled(ex.words, index * 7919 + ex.words.length * 31 + k * 104729);
+        if (!isCorrect(ex, words.join(" "))) break;
+      }
+      return { kind: "order", words };
+    }
   }
 }
