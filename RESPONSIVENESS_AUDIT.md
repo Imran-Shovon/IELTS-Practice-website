@@ -1,6 +1,6 @@
 # Mobile and desktop responsiveness audit
 
-> **Status (21 Dec 2026): all six findings below have been fixed.** Sticky toolbars sit below the mobile top bar (commit c98a0d9). Result actions wrap. The band chart ends with the score only and a 36px margin. Progress tables scroll inside their own wrappers. Task 1 graphs keep a readable minimum width and scroll sideways. The full sidebar now starts at 1024px. These fixes were checked in Edge at 320, 375, 768, 1024 and 1440px.
+> **Status (21 Dec 2026): findings 1–5 are fixed, and finding 6 is fixed except the Practice Tests form at 1024px, which still shares space with its 288px panel.** Sticky toolbars sit below the mobile top bar (commit c98a0d9). Result actions wrap. The band chart ends with the score only and a 36px margin. Progress tables scroll inside their own wrappers. Task 1 graphs keep a readable minimum width and scroll sideways. The full sidebar now starts at 1024px, so tablets get the full content width. These fixes were checked in Edge at 320, 375, 768, 1024 and 1440px.
 
 The application has a good responsive foundation. Most pages fit phone and desktop viewports, but mobile timer visibility, narrow-screen result actions, and chart/table readability need fixes. Desktop layouts generally fit, with a confirmed chart-label clipping issue.
 
