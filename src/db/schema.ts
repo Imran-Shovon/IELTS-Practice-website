@@ -45,6 +45,8 @@ export const users = sqliteTable("users", {
   aiKey: text("ai_key"),
   aiKeyHint: text("ai_key_hint"), // last 4 characters, for display
   aiModel: text("ai_model"), // optional Gemini model override
+  // Set for accounts created by the super admin: the first login must pick a new password.
+  mustChangePassword: integer("must_change_password", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
 });
 

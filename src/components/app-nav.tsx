@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, Ellipsis, House, Mic, PenLine } from "lucide-react";
-import { NAV_GROUPS, SETTINGS_ITEM, type NavItem as Item } from "@/lib/nav";
+import { ADMIN_ITEM, NAV_GROUPS, SETTINGS_ITEM, type NavItem as Item } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 const MOBILE_TABS: Item[] = [
@@ -25,6 +25,7 @@ const MORE_ROUTES = [
   "/mistakes",
   "/progress",
   "/settings",
+  "/admin",
 ];
 
 function matches(pathname: string | undefined, href: string) {
@@ -69,6 +70,11 @@ export function SidebarLinks({ pathname }: { pathname?: string }) {
       ))}
     </nav>
   );
+}
+
+/** Sidebar link to the accounts page (rendered only for the super admin). */
+export function AdminLink() {
+  return <SidebarLink item={ADMIN_ITEM} active={matches(usePathname(), ADMIN_ITEM.href)} />;
 }
 
 export function SettingsLink() {

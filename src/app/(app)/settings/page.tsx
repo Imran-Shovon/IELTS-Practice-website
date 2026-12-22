@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/dal";
 import { DEFAULT_GEMINI_MODEL, aiModelLabel } from "@/lib/ai";
 import { getAiConfig } from "@/lib/ai-config";
-import { Sparkles } from "lucide-react";
+import Link from "next/link";
+import { KeyRound, Sparkles } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { SettingsForm } from "./settings-form";
@@ -33,6 +35,17 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             <p className="mt-1 text-sm text-muted-foreground">Choose light, dark, or follow your device.</p>
           </div>
           <ThemeToggle showLabels />
+        </CardContent>
+      </Card>
+      <Card className="mb-5">
+        <CardContent className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-semibold">Password</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Signed in as {user.email}.</p>
+          </div>
+          <Link href="/change-password" className={buttonVariants({ variant: "outline" })}>
+            <KeyRound /> Change password
+          </Link>
         </CardContent>
       </Card>
       <Card>

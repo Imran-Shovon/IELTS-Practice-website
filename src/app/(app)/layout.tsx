@@ -2,9 +2,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { CalendarClock, LogOut } from "lucide-react";
 import { getCurrentUser } from "@/lib/dal";
+import { isSuperAdmin } from "@/lib/admin";
 import { daysBetween, todayISO } from "@/lib/dates";
 import { logout } from "@/app/actions/auth";
 import {
+  AdminLink,
   MobileTabLinks,
   MobileTabs,
   SettingsLink,
@@ -41,6 +43,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </Suspense>
         </div>
         <div className="flex flex-col gap-2 border-t px-3 py-3">
+          <Suspense fallback={null}>
+            <AdminNav />
+          </Suspense>
           <Suspense fallback={<SettingsLinkPlain />}>
             <SettingsLink />
           </Suspense>
@@ -159,4 +164,9 @@ function PageSkeleton() {
       <div className="h-56 rounded-2xl bg-muted" />
     </div>
   );
+}
+
+async function AdminNav() {
+  const user = await getCurrentUser();
+  return isSuperAdmin(user.email) ? <AdminLink /> : null;
 }

@@ -5,7 +5,10 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { SUPERADMIN_EMAIL } from "@/lib/admin";
+import { verifySessionAllowingPasswordChange } from "@/lib/dal";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { MAX_PASSWORD, passwordProblems } from "@/lib/password-rules";
 import { createSession, deleteSession } from "@/lib/session";
 
 export type AuthState =
@@ -15,7 +18,10 @@ export type AuthState =
 const SignupSchema = z.object({
   name: z.string().trim().min(1, "Please enter your name"),
   email: z.email("Please enter a valid email").trim().toLowerCase(),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(MAX_PASSWORD, `Password must be at most ${MAX_PASSWORD} characters`),
 });
 
 const LoginSchema = z.object({
@@ -37,7 +43,8 @@ export async function signup(
     where: eq(users.email, email),
     columns: { id: true },
   });
-  if (existing) return { error: "An account with this email already exists." };
+  // The super admin address can never be claimed through public sign-up.
+  if (existing || email === SUPERADMIN_EMAIL) return { error: "An account with this email already exists." };
 
   const [user] = await db
     .insert(users)
@@ -60,17 +67,56 @@ export async function login(
 
   const user = await db.query.users.findFirst({
     where: eq(users.email, email),
-    columns: { id: true, passwordHash: true },
+    columns: { id: true, passwordHash: true, mustChangePassword: true },
   });
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
     return { error: "Incorrect email or password." };
   }
 
   await createSession(user.id);
-  redirect("/");
+  redirect(user.mustChangePassword ? "/change-password" : "/");
 }
 
 export async function logout() {
   await deleteSession();
   redirect("/login");
+}
+
+const ChangePasswordSchema = z.object({
+  current: z.string().max(MAX_PASSWORD).optional(),
+  password: z.string().max(MAX_PASSWORD, `At most ${MAX_PASSWORD} characters`),
+  confirm: z.string().max(MAX_PASSWORD),
+});
+
+/**
+ * Sets a new strong password. Accounts created by the super admin come here
+ * on first login (no current password needed: they just logged in with it).
+ * Everyone else must give their current password.
+ */
+export async function changePassword(_state: AuthState, formData: FormData): Promise<AuthState> {
+  const { userId, mustChangePassword } = await verifySessionAllowingPasswordChange();
+  const parsed = ChangePasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  const { current = "", password, confirm } = parsed.data;
+
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { passwordHash: true },
+  });
+  if (!user) redirect("/api/auth/signout");
+  if (!mustChangePassword && !(await verifyPassword(current, user.passwordHash)))
+    return { fieldErrors: { current: ["Your current password is not correct."] } };
+
+  const problems = passwordProblems(password);
+  if (problems.length) return { fieldErrors: { password: problems.map((p) => `Missing: ${p.toLowerCase()}`) } };
+  if (password !== confirm) return { fieldErrors: { confirm: ["The two passwords do not match."] } };
+  if (await verifyPassword(password, user.passwordHash))
+    return { fieldErrors: { password: ["Choose a password different from your old one."] } };
+
+  await db
+    .update(users)
+    .set({ passwordHash: await hashPassword(password), mustChangePassword: false })
+    .where(eq(users.id, userId));
+  await createSession(userId);
+  redirect("/");
 }

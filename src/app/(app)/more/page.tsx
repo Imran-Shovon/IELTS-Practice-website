@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, LogOut } from "lucide-react";
 import { logout } from "@/app/actions/auth";
-import { NAV_GROUPS, SETTINGS_ITEM, type NavItem } from "@/lib/nav";
+import { Suspense } from "react";
+import { ADMIN_ITEM, NAV_GROUPS, SETTINGS_ITEM, type NavItem } from "@/lib/nav";
+import { isSuperAdmin } from "@/lib/admin";
+import { getCurrentUser } from "@/lib/dal";
 import { PageHeader } from "@/components/page-header";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -27,6 +30,9 @@ export default function MorePage() {
             </ul>
           </section>
         ))}
+        <Suspense fallback={null}>
+          <AdminSection />
+        </Suspense>
         <section className="flex items-center justify-between rounded-2xl border bg-card px-4 py-3">
           <span className="text-sm font-medium">Appearance</span>
           <ThemeToggle />
@@ -57,5 +63,18 @@ function Row({ item: { href, label, hint, icon: Icon } }: { item: NavItem }) {
       </span>
       <ChevronRight className="size-4 text-muted-foreground" />
     </Link>
+  );
+}
+
+async function AdminSection() {
+  const user = await getCurrentUser();
+  if (!isSuperAdmin(user.email)) return null;
+  return (
+    <section>
+      <h2 className="mb-2 px-1 text-xs font-medium tracking-wider text-muted-foreground uppercase">Super admin</h2>
+      <div className="overflow-hidden rounded-2xl border bg-card">
+        <Row item={ADMIN_ITEM} />
+      </div>
+    </section>
   );
 }

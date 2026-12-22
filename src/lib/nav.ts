@@ -13,6 +13,7 @@ import {
   CalendarDays,
   SpellCheck,
   MessageSquareQuote,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -128,4 +129,12 @@ export const SETTINGS_ITEM: NavItem = {
   label: "Settings",
   icon: Settings,
   hint: "Exam date, target, daily goal",
+};
+
+/** Shown only to the super admin. */
+export const ADMIN_ITEM: NavItem = {
+  href: "/admin",
+  label: "Accounts",
+  icon: ShieldCheck,
+  hint: "Super admin: create and delete accounts",
 };
