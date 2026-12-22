@@ -1,12 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Plus } from "lucide-react";
+import { Check, Lightbulb, Plus } from "lucide-react";
 import { setIdiomFlashcard } from "@/app/actions/idioms";
 import { SpeakButton } from "@/app/(app)/grammar/[slug]/grammar-practice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 export type PublicIdiom = {
   key: string;
@@ -79,28 +78,36 @@ export function FlashcardButton({ idiomKey, initial }: { idiomKey: string; initi
 
 export function IdiomCard({ idiom, inFlashcards }: { idiom: PublicIdiom; inFlashcards: boolean }) {
   return (
-    <article className="flex h-full flex-col gap-2 rounded-xl border bg-card p-4">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold">{idiom.phrase}</h2>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            <UseBadge use={idiom.use} />
-            {idiom.theme && <Badge variant="ghost" className="px-0 text-muted-foreground">{idiom.theme}</Badge>}
-          </div>
-        </div>
-        <SpeakButton text={idiom.example} />
+    <article className="flex h-full flex-col gap-3 rounded-2xl border bg-card p-4 sm:p-5">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h2 className="text-lg leading-snug font-semibold">{idiom.phrase}</h2>
+        <UseBadge use={idiom.use} />
+        {idiom.theme && <span className="text-xs text-muted-foreground">· {idiom.theme}</span>}
+      </header>
+      <div className="flex flex-col gap-1 text-sm">
+        <p>{idiom.meaning}</p>
+        <p lang="bn" className="text-muted-foreground">
+          <span className="mr-1.5 rounded bg-muted px-1 py-0.5 text-[0.65rem] font-medium tracking-wide not-italic">
+            BN
+          </span>
+          {idiom.bn}
+        </p>
       </div>
-      <p className="text-sm">{idiom.meaning}</p>
-      <p lang="bn" className="text-sm text-muted-foreground">
-        {idiom.bn}
-      </p>
-      <p className="rounded-lg bg-muted/60 p-2.5 text-sm text-muted-foreground italic">
+      <blockquote className="border-l-2 border-primary/40 pl-3 text-sm text-muted-foreground">
         <Highlighted text={idiom.example} phrase={idiom.phrase} />
-      </p>
-      {idiom.tip && <p className={cn("text-xs text-muted-foreground")}>Tip: {idiom.tip}</p>}
-      <div className="mt-auto flex justify-end pt-1">
+      </blockquote>
+      {idiom.tip && (
+        <p className="flex gap-1.5 text-xs text-muted-foreground">
+          <Lightbulb className="mt-px size-3.5 shrink-0 text-amber-500" aria-hidden />
+          {idiom.tip}
+        </p>
+      )}
+      <footer className="mt-auto flex items-center justify-between gap-2 border-t pt-3">
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          <SpeakButton text={idiom.example} /> Listen
+        </span>
         <FlashcardButton idiomKey={idiom.key} initial={inFlashcards} />
-      </div>
+      </footer>
     </article>
   );
 }

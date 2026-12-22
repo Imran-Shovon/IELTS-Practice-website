@@ -79,9 +79,12 @@ export function IdiomQuiz({ questions }: { questions: QuizQuestion[] }) {
           </CardContent>
         </Card>
         {missed.length > 0 && (
+          <h2 className="mt-2 font-semibold">The ones you missed</h2>
+        )}
+        {missed.length > 0 && (
           <ul className="grid gap-3 lg:grid-cols-2">
             {missed.map((m) => (
-              <li key={m.key} className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm">
+              <li key={m.key} className="flex flex-col gap-2 rounded-2xl border bg-card p-4 text-sm sm:p-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-base font-semibold">{m.phrase}</span>
                   <UseBadge use={m.use} />
@@ -90,7 +93,7 @@ export function IdiomQuiz({ questions }: { questions: QuizQuestion[] }) {
                 <p lang="bn" className="text-muted-foreground">
                   {m.bn}
                 </p>
-                <p className="text-muted-foreground italic">
+                <p className="border-l-2 border-primary/40 pl-3 text-muted-foreground">
                   <Highlighted text={m.example} phrase={m.phrase} />
                 </p>
                 <div className="flex justify-end">

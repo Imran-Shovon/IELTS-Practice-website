@@ -76,7 +76,7 @@ async function IdiomPracticePage({ searchParams }: Props) {
       aria-current={active ? "page" : undefined}
       className={cn(
         "shrink-0 rounded-full border px-3 py-1.5 text-sm whitespace-nowrap transition-colors",
-        active ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted",
+        active ? "border-foreground/20 bg-foreground text-background" : "bg-card hover:bg-muted",
       )}
     >
       {label}
@@ -91,7 +91,7 @@ async function IdiomPracticePage({ searchParams }: Props) {
         description={`${questions.length} quick questions${theme ? ` from ${IDIOM_THEMES[theme].title}` : mineOnly ? " from your flashcards" : " from all themes"}: choose the meaning, or the idiom that fits the sentence.`}
       />
       <ScrollActiveChip selector="nav[data-chips]" />
-      <nav data-chips aria-label="Choose questions from" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
+      <nav data-chips aria-label="Choose questions from" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
         {chip("All themes", "/idioms/practice", !theme && !mineOnly)}
         {myCards.size >= 4 && chip(`My flashcards (${myCards.size})`, "/idioms/practice?mine=1", mineOnly)}
         {THEME_ORDER.map((t) => chip(IDIOM_THEMES[t].title, `/idioms/practice?theme=${t}`, theme === t))}
