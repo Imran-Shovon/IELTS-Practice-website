@@ -17,6 +17,7 @@ const MORE_ROUTES = [
   "/more",
   "/practice",
   "/grammar",
+  "/idioms",
   "/exam",
   "/plan",
   "/tests",

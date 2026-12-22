@@ -12,6 +12,7 @@ import {
   Sparkles,
   CalendarDays,
   SpellCheck,
+  MessageSquareQuote,
   type LucideIcon,
 } from "lucide-react";
 
@@ -77,6 +78,12 @@ export const NAV_GROUPS: { title?: string; items: NavItem[] }[] = [
         label: "Vocabulary",
         icon: BookOpen,
         hint: "Flashcards with spaced repetition",
+      },
+      {
+        href: "/idioms",
+        label: "Idioms & phrases",
+        icon: MessageSquareQuote,
+        hint: "400 natural idioms for a higher band",
       },
       {
         href: "/tests",
