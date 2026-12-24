@@ -1,21 +1,19 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { CalendarClock, LogOut } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { getCurrentUser } from "@/lib/dal";
 import { isSuperAdmin } from "@/lib/admin";
 import { daysBetween, todayISO } from "@/lib/dates";
-import { logout } from "@/app/actions/auth";
 import {
   AdminLink,
   MobileTabLinks,
   MobileTabs,
-  SettingsLink,
-  SettingsLinkPlain,
   SidebarLinks,
   SidebarNav,
 } from "@/components/app-nav";
 import { Brand } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { ProfileMenu } from "@/components/profile-menu";
 
 // The shell is static; anything that reads the session or URL streams in
 // behind <Suspense> (required with Cache Components).
@@ -42,14 +40,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <SidebarNav />
           </Suspense>
         </div>
-        <div className="flex flex-col gap-2 border-t px-3 py-3">
-          <Suspense fallback={null}>
-            <AdminNav />
-          </Suspense>
-          <Suspense fallback={<SettingsLinkPlain />}>
-            <SettingsLink />
-          </Suspense>
-        </div>
+        <Suspense fallback={null}>
+          <AdminNav />
+        </Suspense>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -64,20 +57,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <ExamCountdown compact />
               </Suspense>
             </div>
-            <Suspense fallback={<div className="size-8 rounded-full bg-muted" />}>
-              <UserBadge />
-            </Suspense>
             <ThemeToggle />
-            <form action={logout}>
-              <button
-                type="submit"
-                title="Log out"
-                className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <LogOut className="size-4" />
-                <span className="sr-only">Log out</span>
-              </button>
-            </form>
+            <Suspense fallback={<div className="size-11 rounded-full bg-muted" />}>
+              <UserMenu />
+            </Suspense>
           </div>
         </header>
 
@@ -130,24 +113,14 @@ async function ExamCountdown({ compact = false }: { compact?: boolean }) {
   );
 }
 
-async function UserBadge() {
+async function UserMenu() {
   const user = await getCurrentUser();
-  const initials = user.name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
   return (
-    <div className="flex min-w-0 items-center gap-2.5" title={`${user.name} · ${user.email}`}>
-      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
-        {initials}
-      </span>
-      <span className="hidden max-w-48 min-w-0 leading-tight md:block">
-        <span className="block truncate text-sm font-medium">{user.name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
-      </span>
-    </div>
+    <ProfileMenu
+      name={user.name}
+      email={user.email}
+      role={isSuperAdmin(user.email) ? "Super admin" : `${user.testType === "academic" ? "Academic" : "General"} · target ${user.targetBand.toFixed(1)}`}
+    />
   );
 }
 
@@ -167,5 +140,9 @@ function PageSkeleton() {
 
 async function AdminNav() {
   const user = await getCurrentUser();
-  return isSuperAdmin(user.email) ? <AdminLink /> : null;
+  return isSuperAdmin(user.email) ? (
+    <div className="border-t px-3 py-3">
+      <AdminLink />
+    </div>
+  ) : null;
 }

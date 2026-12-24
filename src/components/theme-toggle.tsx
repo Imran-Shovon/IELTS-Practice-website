@@ -98,7 +98,7 @@ function ThemeMenu({
           }
         }}
         className={cn(
-          "grid size-9 place-items-center rounded-xl border bg-card text-muted-foreground shadow-xs transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
+          "grid size-10 place-items-center rounded-xl border bg-card text-muted-foreground shadow-xs transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
           open && "bg-muted text-foreground",
         )}
       >
