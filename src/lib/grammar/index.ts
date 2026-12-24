@@ -1,4 +1,6 @@
 import "server-only";
+import { basicsLessonsA } from "./basics-a";
+import { basicsLessonsB } from "./basics-b";
 import { connectingLessons } from "./connecting";
 import { coreLessons } from "./core";
 import { futureLessons } from "./future";
@@ -13,7 +15,9 @@ import { verbLessonsA } from "./verbs-a";
 import { verbLessonsB } from "./verbs-b";
 
 const UNIT_ORDER = [1, 2, 3, 4, 5, 6] as const;
-const TENSE_ORDER = [
+// Study order inside each unit (lessons not listed go last, in file order).
+const STUDY_ORDER = [
+  // Unit 1
   "present-simple",
   "present-continuous",
   "present-perfect",
@@ -22,14 +26,39 @@ const TENSE_ORDER = [
   "past-continuous",
   "past-perfect",
   "past-perfect-continuous",
+  "used-to",
   "future-simple",
   "future-continuous",
   "future-perfect",
   "future-perfect-continuous",
   "tense-review",
+  // Unit 2
+  "parts-of-speech",
+  "verb-be",
+  "word-order",
+  "questions-negatives",
+  "question-tags",
+  "sentence-types",
+  "run-ons-fragments",
+  "subject-verb-agreement",
+  // Unit 4
+  "modals",
+  "passive",
+  "conditionals",
+  "gerund-infinitive",
+  "purpose",
+  "reported-speech",
+  "phrasal-verbs",
+  // Unit 5
+  "adjectives-adverbs",
+  "comparatives-superlatives",
+  "too-enough-so-such",
+  "relative-clauses",
+  "prepositions",
+  "linking-words",
 ];
 
-// Within a unit, lessons not in TENSE_ORDER keep this order.
+// Within a unit, lessons not in STUDY_ORDER keep this order.
 const ALL: GrammarLesson[] = [
   ...presentLessons,
   ...pastLessons,
@@ -41,13 +70,15 @@ const ALL: GrammarLesson[] = [
   ...connectingLessons,
   ...mechanicsLessons,
   ...coreLessons,
+  ...basicsLessonsA,
+  ...basicsLessonsB,
 ];
 
-/** Every lesson in study order: by unit, tenses in their natural order. */
+/** Every lesson in study order: by unit, then STUDY_ORDER. */
 export const GRAMMAR_LESSONS: GrammarLesson[] = UNIT_ORDER.flatMap((u) =>
   ALL.filter((l) => l.unit === u).sort((a, b) => {
-    const ia = TENSE_ORDER.indexOf(a.slug);
-    const ib = TENSE_ORDER.indexOf(b.slug);
+    const ia = STUDY_ORDER.indexOf(a.slug);
+    const ib = STUDY_ORDER.indexOf(b.slug);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   }),
 );
