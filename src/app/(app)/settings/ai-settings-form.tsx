@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { removeAiKey, saveAiSettings } from "@/app/actions/ai-settings";
 import { cn } from "@/lib/utils";
+import { GeminiModelPicker } from "./gemini-model-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,7 +63,6 @@ export function AiSettingsForm({
   const [replacing, setReplacing] = useState(false);
   // Undo hides the last save result (e.g. a rejected key) until the next save.
   const [hideMessage, setHideMessage] = useState(false);
-  const [modelText, setModelText] = useState(savedModel ?? "");
   const [state, action, pending] = useActionState(
     async (prev: Awaited<ReturnType<typeof saveAiSettings>>, fd: FormData) => {
       const res = await saveAiSettings(prev, fd);
@@ -246,26 +246,11 @@ export function AiSettingsForm({
         </div>
 
         {provider === "gemini" && (
-          <details className="group text-sm" open={!!savedModel}>
-            <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">
-              Advanced: model
-            </summary>
-            <div className="mt-2 flex flex-col gap-1.5">
-              <Label htmlFor="model">Gemini model</Label>
-              <Input
-                id="model"
-                name="model"
-                value={modelText}
-                onChange={(e) => setModelText(e.target.value)}
-                placeholder={defaultGeminiModel}
-                className="max-w-xs font-mono"
-              />
-              <p className="text-xs text-muted-foreground">
-                Leave empty for {defaultGeminiModel}. Change it if Google
-                renames models or moves one off the free tier.
-              </p>
-            </div>
-          </details>
+          <GeminiModelPicker
+            savedModel={savedModel}
+            defaultModel={defaultGeminiModel}
+            typedKey={keyText}
+          />
         )}
 
         {state?.error && !hideMessage && (

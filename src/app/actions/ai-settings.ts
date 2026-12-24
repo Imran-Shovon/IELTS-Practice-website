@@ -8,6 +8,7 @@ import { users } from "@/db/schema";
 import { verifySession } from "@/lib/dal";
 import { verifyAiKey } from "@/lib/ai";
 import { seal, unseal } from "@/lib/secret-box";
+import { geminiTier, type GeminiTier } from "@/lib/gemini-pricing";
 
 export type AiSettingsState = { ok?: string; error?: string } | undefined;
 
@@ -57,4 +58,42 @@ export async function removeAiKey(): Promise<void> {
   const { userId } = await verifySession();
   await db.update(users).set({ aiProvider: null, aiKey: null, aiKeyHint: null, aiModel: null }).where(eq(users.id, userId));
   revalidatePath("/", "layout");
+}
+
+export type GeminiModelOption = { id: string; label: string; tier: GeminiTier };
+
+// Gemini models that aren't for text feedback (speech, images, embeddings, live audio…).
+const NOT_FOR_TEXT = /embedding|tts|image|nano-banana|imagen|veo|audio|live|robotics|computer-use|aqa|learnlm/i;
+
+/**
+ * Lists the Gemini models this user's key can use for text, straight from Google
+ * (free; no tokens used). Uses the key typed in the form, otherwise the saved one.
+ */
+export async function listGeminiModels(typedKey: string): Promise<{ models: GeminiModelOption[] } | { error: string }> {
+  const { userId } = await verifySession();
+  let apiKey = typedKey.trim().slice(0, 500);
+  if (!apiKey) {
+    const row = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { aiProvider: true, aiKey: true } });
+    apiKey = (row?.aiProvider === "gemini" && row.aiKey ? unseal(row.aiKey) : null) ?? "";
+  }
+  if (!apiKey) return { error: "Add your Gemini key to see the models it can use." };
+  try {
+    const { GoogleGenAI } = await import("@google/genai");
+    const pager = await new GoogleGenAI({ apiKey }).models.list({ config: { pageSize: 200 } });
+    const seen = new Set<string>();
+    const models: GeminiModelOption[] = [];
+    for await (const m of pager) {
+      const id = (m.name ?? "").replace(/^models\//, "");
+      if (!id.startsWith("gemini") || NOT_FOR_TEXT.test(id) || seen.has(id)) continue;
+      if (m.supportedActions && !m.supportedActions.includes("generateContent")) continue;
+      seen.add(id);
+      models.push({ id, label: m.displayName && m.displayName !== id ? `${m.displayName} (${id})` : id, tier: geminiTier(id) });
+    }
+    // Free-tier models first, then unlisted, then paid; newest first within each group.
+    const rank = (t: GeminiTier) => (t === "free" ? 0 : t === "paid" ? 2 : 1);
+    models.sort((a, b) => rank(a.tier) - rank(b.tier) || b.id.localeCompare(a.id, undefined, { numeric: true }));
+    return { models };
+  } catch {
+    return { error: "Couldn't load the model list from Google. Check your key, or type a model name." };
+  }
 }
