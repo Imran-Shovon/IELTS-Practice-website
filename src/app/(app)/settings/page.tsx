@@ -86,11 +86,6 @@ async function AiStatus({
             {cfg ? `On · ${aiModelLabel(cfg)}` : "Off"}
           </span>
         </div>
-        {cfg?.source === "server" && (
-          <p className="rounded-lg bg-muted px-3 py-2 text-muted-foreground">
-            Using a key set on the server. Save your own key below to use it instead.
-          </p>
-        )}
         <AiSettingsForm
           savedProvider={savedProvider}
           savedHint={savedHint}

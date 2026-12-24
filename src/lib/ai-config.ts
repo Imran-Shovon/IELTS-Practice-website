@@ -3,12 +3,12 @@ import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { envAiConfig, type AiConfig } from "@/lib/ai";
+import type { AiConfig } from "@/lib/ai";
 import { unseal } from "@/lib/secret-box";
 
 /**
- * The AI config for a user: the key they saved in Settings, otherwise the
- * server's environment variables, otherwise null (AI off).
+ * The AI config for a user: only the key they saved in Settings. Each user
+ * brings their own key; there is no shared server key. Null means AI is off.
  */
 export const getAiConfig = cache(async (userId: number): Promise<AiConfig | null> => {
   const row = await db.query.users.findFirst({
@@ -19,5 +19,5 @@ export const getAiConfig = cache(async (userId: number): Promise<AiConfig | null
     const apiKey = unseal(row.aiKey);
     if (apiKey) return { provider: row.aiProvider, apiKey, model: row.aiModel, source: "settings" };
   }
-  return envAiConfig();
+  return null;
 });
