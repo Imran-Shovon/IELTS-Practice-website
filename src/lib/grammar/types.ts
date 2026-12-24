@@ -27,7 +27,7 @@ export type GrammarExercise = Base & (
 export type GrammarLesson = {
   /** URL slug, e.g. "present-perfect". */
   slug: string;
-  unit: 1 | 2 | 3 | 4 | 5 | 6;
+  unit: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   title: string;
   /** One line shown on the lesson list. */
   summary: string;

@@ -1,4 +1,7 @@
 import "server-only";
+import { advancedLessonsA } from "./advanced-a";
+import { advancedLessonsB } from "./advanced-b";
+import { advancedLessonsC } from "./advanced-c";
 import { basicsLessonsA } from "./basics-a";
 import { basicsLessonsB } from "./basics-b";
 import { connectingLessons } from "./connecting";
@@ -14,7 +17,7 @@ import type { GrammarExercise, GrammarLesson } from "./types";
 import { verbLessonsA } from "./verbs-a";
 import { verbLessonsB } from "./verbs-b";
 
-const UNIT_ORDER = [1, 2, 3, 4, 5, 6] as const;
+const UNIT_ORDER = [1, 2, 3, 4, 5, 6, 7] as const;
 // Study order inside each unit (lessons not listed go last, in file order).
 const STUDY_ORDER = [
   // Unit 1
@@ -56,6 +59,17 @@ const STUDY_ORDER = [
   "relative-clauses",
   "prepositions",
   "linking-words",
+  // Unit 7 (band 8+): most useful for Writing first, inversion last
+  "nominalisation",
+  "hedging",
+  "noun-clauses",
+  "participle-clauses",
+  "modal-perfects",
+  "conditional-alternatives",
+  "wishes-regrets",
+  "causative",
+  "cleft-sentences",
+  "inversion",
 ];
 
 // Within a unit, lessons not in STUDY_ORDER keep this order.
@@ -72,6 +86,9 @@ const ALL: GrammarLesson[] = [
   ...coreLessons,
   ...basicsLessonsA,
   ...basicsLessonsB,
+  ...advancedLessonsA,
+  ...advancedLessonsB,
+  ...advancedLessonsC,
 ];
 
 /** Every lesson in study order: by unit, then STUDY_ORDER. */
