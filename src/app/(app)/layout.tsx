@@ -49,36 +49,35 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Suspense fallback={<SettingsLinkPlain />}>
             <SettingsLink />
           </Suspense>
-          <div className="flex items-center gap-2.5 rounded-xl px-2 py-1.5">
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top bar: brand on phones/tablets; account, theme and log out on the right everywhere */}
+        <header className="sticky top-0 z-30 flex h-(--app-header-h) items-center justify-between gap-3 border-b bg-background/85 px-4 backdrop-blur-lg sm:px-6 lg:justify-end lg:px-10">
+          <div className="lg:hidden">
+            <Brand />
+          </div>
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="hidden sm:block lg:hidden">
+              <Suspense fallback={null}>
+                <ExamCountdown compact />
+              </Suspense>
+            </div>
             <Suspense fallback={<div className="size-8 rounded-full bg-muted" />}>
               <UserBadge />
             </Suspense>
-            <ThemeToggle side="top" align="end" />
+            <ThemeToggle />
             <form action={logout}>
               <button
                 type="submit"
                 title="Log out"
-                className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <LogOut className="size-4" />
                 <span className="sr-only">Log out</span>
               </button>
             </form>
-          </div>
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile top bar */}
-        <header className="sticky top-0 z-30 flex h-(--app-header-h) items-center justify-between gap-3 border-b bg-background/85 px-4 backdrop-blur-lg lg:hidden">
-          <Brand />
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:block">
-              <Suspense fallback={null}>
-                <ExamCountdown compact />
-              </Suspense>
-            </div>
-            <ThemeToggle />
           </div>
         </header>
 
@@ -140,11 +139,11 @@ async function UserBadge() {
     .join("")
     .toUpperCase();
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+    <div className="flex min-w-0 items-center gap-2.5" title={`${user.name} · ${user.email}`}>
       <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
         {initials}
       </span>
-      <span className="min-w-0 leading-tight">
+      <span className="hidden max-w-48 min-w-0 leading-tight md:block">
         <span className="block truncate text-sm font-medium">{user.name}</span>
         <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
       </span>
