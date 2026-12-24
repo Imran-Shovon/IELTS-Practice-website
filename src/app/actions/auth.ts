@@ -13,7 +13,7 @@ import { createSession, deleteSession } from "@/lib/session";
 import { SIGNUP_ENABLED } from "@/lib/features";
 
 export type AuthState =
-  | { error?: string; fieldErrors?: Record<string, string[] | undefined> }
+  | { error?: string; fieldErrors?: Record<string, string[] | undefined>; ok?: boolean }
   | undefined;
 
 const SignupSchema = z.object({
@@ -122,5 +122,7 @@ export async function changePassword(_state: AuthState, formData: FormData): Pro
     .set({ passwordHash: await hashPassword(password), mustChangePassword: false })
     .where(eq(users.id, userId));
   await createSession(userId);
+  // From the dialog: stay on the page and show a success message.
+  if (!mustChangePassword && formData.get("inline") === "1") return { ok: true };
   redirect("/");
 }

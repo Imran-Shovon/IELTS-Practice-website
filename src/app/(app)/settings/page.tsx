@@ -2,14 +2,12 @@ import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/dal";
 import { DEFAULT_GEMINI_MODEL, aiModelLabel } from "@/lib/ai";
 import { getAiConfig } from "@/lib/ai-config";
-import Link from "next/link";
-import { KeyRound, Sparkles } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { ChangePasswordButton } from "@/components/change-password-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { SettingsForm } from "./settings-form";
 import { AiSettingsForm } from "./ai-settings-form";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -31,21 +29,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       <Card className="mb-5">
         <CardContent className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="font-semibold">Appearance</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Choose light, dark, or follow your device.</p>
-          </div>
-          <ThemeToggle showLabels />
-        </CardContent>
-      </Card>
-      <Card className="mb-5">
-        <CardContent className="flex flex-wrap items-center justify-between gap-4">
-          <div>
             <h2 className="font-semibold">Password</h2>
             <p className="mt-1 text-sm text-muted-foreground">Signed in as {user.email}.</p>
           </div>
-          <Link href="/change-password" className={buttonVariants({ variant: "outline" })}>
-            <KeyRound /> Change password
-          </Link>
+          <ChangePasswordButton />
         </CardContent>
       </Card>
       <Card>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
 import { Check, Circle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { changePassword, logout } from "@/app/actions/auth";
 import { PASSWORD_RULES } from "@/lib/password-rules";
@@ -12,14 +12,6 @@ import { FieldError, FormError } from "@/components/form";
 import { cn } from "@/lib/utils";
 
 export function ChangePasswordForm({ forced, name }: { forced: boolean; name: string }) {
-  const [state, action, pending] = useActionState(changePassword, undefined);
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [show, setShow] = useState(false);
-  const fe = state?.fieldErrors;
-  const strong = PASSWORD_RULES.every((r) => r.test(password));
-  const matches = confirm.length > 0 && confirm === password;
-
   return (
     <div className="flex flex-col gap-7">
       <div>
@@ -33,13 +25,72 @@ export function ChangePasswordForm({ forced, name }: { forced: boolean; name: st
         </p>
       </div>
 
+      <PasswordFields forced={forced} />
+
+      <div className="flex justify-center gap-4 text-sm text-muted-foreground">
+        {!forced && (
+          <Link href="/settings" className="font-medium text-primary underline-offset-4 hover:underline">
+            Back to Settings
+          </Link>
+        )}
+        <form action={logout}>
+          <button type="submit" className="underline-offset-4 hover:text-foreground hover:underline">
+            Log out
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The password form itself. `inline` (used by the dialog) keeps the user on the
+ * page after saving and calls `onSaved` instead of redirecting.
+ */
+export function PasswordFields({
+  forced = false,
+  inline = false,
+  onDone,
+}: {
+  forced?: boolean;
+  inline?: boolean;
+  /** Dialog only: the "Done" button after a successful save. */
+  onDone?: () => void;
+}) {
+  const [state, action, pending] = useActionState(changePassword, undefined);
+  const uid = useId();
+  const id = (n: string) => (inline ? `${uid}-${n}` : n);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [show, setShow] = useState(false);
+  const fe = state?.fieldErrors;
+  const strong = PASSWORD_RULES.every((r) => r.test(password));
+  const matches = confirm.length > 0 && confirm === password;
+
+  if (inline && state?.ok) {
+    return (
+      <div role="status" className="flex flex-col items-center gap-3 py-4 text-center">
+        <span className="grid size-12 place-items-center rounded-full bg-success/15 text-success">
+          <Check className="size-6" aria-hidden />
+        </span>
+        <p className="font-semibold">Password changed</p>
+        <p className="text-sm text-muted-foreground">Use your new password next time you log in.</p>
+        <Button type="button" className="mt-2 w-full" onClick={onDone}>
+          Done
+        </Button>
+      </div>
+    );
+  }
+
+  return (
       <form action={action} className="flex flex-col gap-4">
+        {inline && <input type="hidden" name="inline" value="1" />}
         <FormError message={state?.error} />
         {!forced && (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="current">Current password</Label>
+            <Label htmlFor={id("current")}>Current password</Label>
             <Input
-              id="current"
+              id={id("current")}
               name="current"
               type="password"
               autoComplete="current-password"
@@ -51,10 +102,10 @@ export function ChangePasswordForm({ forced, name }: { forced: boolean; name: st
           </div>
         )}
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="password">New password</Label>
+          <Label htmlFor={id("password")}>New password</Label>
           <div className="relative">
             <Input
-              id="password"
+              id={id("password")}
               name="password"
               type={show ? "text" : "password"}
               autoComplete="new-password"
@@ -63,7 +114,7 @@ export function ChangePasswordForm({ forced, name }: { forced: boolean; name: st
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               aria-invalid={!!fe?.password}
-              aria-describedby="password-rules"
+              aria-describedby={id("password-rules")}
             />
             <button
               type="button"
@@ -75,7 +126,7 @@ export function ChangePasswordForm({ forced, name }: { forced: boolean; name: st
               {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
-          <ul id="password-rules" className="mt-1 grid gap-1 text-xs sm:grid-cols-2" aria-label="Password rules">
+          <ul id={id("password-rules")} className="mt-1 grid gap-1 text-xs sm:grid-cols-2" aria-label="Password rules">
             {PASSWORD_RULES.map((r) => {
               const ok = r.test(password);
               return (
@@ -90,9 +141,9 @@ export function ChangePasswordForm({ forced, name }: { forced: boolean; name: st
           <FieldError errors={fe?.password} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="confirm">Confirm new password</Label>
+          <Label htmlFor={id("confirm")}>Confirm new password</Label>
           <Input
-            id="confirm"
+            id={id("confirm")}
             name="confirm"
             type={show ? "text" : "password"}
             autoComplete="new-password"
@@ -112,19 +163,5 @@ export function ChangePasswordForm({ forced, name }: { forced: boolean; name: st
           {pending ? "Saving…" : "Save new password"}
         </Button>
       </form>
-
-      <div className="flex justify-center gap-4 text-sm text-muted-foreground">
-        {!forced && (
-          <Link href="/settings" className="font-medium text-primary underline-offset-4 hover:underline">
-            Back to Settings
-          </Link>
-        )}
-        <form action={logout}>
-          <button type="submit" className="underline-offset-4 hover:text-foreground hover:underline">
-            Log out
-          </button>
-        </form>
-      </div>
-    </div>
   );
 }

@@ -11,25 +11,18 @@ const OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: "system", label: "System", icon: Monitor },
 ];
 
-/**
- * Colour theme picker (the initial theme is set by a script in <head>).
- * Default: one icon button that opens a small menu. `showLabels`: a labelled
- * segmented control, for the Settings page.
- */
+/** Colour theme picker: one icon button that opens a small menu (the initial theme is set by a script in <head>). */
 export function ThemeToggle({
   className,
-  showLabels = false,
   side = "bottom",
   align = "end",
 }: {
   className?: string;
-  showLabels?: boolean;
   /** Where the menu opens, relative to the button. */
   side?: "top" | "bottom";
   align?: "start" | "end";
 }) {
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
-  if (showLabels) return <ThemeSegments theme={theme} className={className} />;
   return <ThemeMenu theme={theme} className={className} side={side} align={align} />;
 }
 
@@ -153,48 +146,6 @@ function ThemeMenu({
           })}
         </div>
       )}
-    </div>
-  );
-}
-
-function ThemeSegments({ theme, className }: { theme: Theme; className?: string }) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Colour theme"
-      className={cn("inline-flex shrink-0 rounded-xl border bg-muted p-1", className)}
-      onKeyDown={(event) => {
-        const offset =
-          event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
-          : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1
-          : 0;
-        if (!offset && event.key !== "Home" && event.key !== "End") return;
-        event.preventDefault();
-        const index =
-          event.key === "Home" ? 0
-          : event.key === "End" ? OPTIONS.length - 1
-          : (OPTIONS.findIndex((option) => option.value === theme) + offset + OPTIONS.length) % OPTIONS.length;
-        setTheme(OPTIONS[index].value);
-        event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[index]?.focus();
-      }}
-    >
-      {OPTIONS.map(({ value, label, icon: Icon }) => (
-        <button
-          key={value}
-          type="button"
-          role="radio"
-          aria-checked={theme === value}
-          tabIndex={theme === value ? 0 : -1}
-          onClick={() => setTheme(value)}
-          className={cn(
-            "flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
-            theme === value && "bg-card text-foreground shadow-xs",
-          )}
-        >
-          <Icon aria-hidden="true" className="size-4" />
-          {label}
-        </button>
-      ))}
     </div>
   );
 }
