@@ -6,7 +6,7 @@ export default function NewExercisePage() {
     <>
       <PageHeader
         title="Add practice material"
-        description="Keep your own Reading passage or Listening instructions, answer key, and explanations together."
+        description="Turn a passage or recording from your book into a timed, auto-marked practice."
         back={{ href: "/practice", label: "Practice" }}
       />
       <ExerciseForm />
