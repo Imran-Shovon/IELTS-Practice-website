@@ -53,6 +53,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <Suspense fallback={<div className="size-8 rounded-full bg-muted" />}>
               <UserBadge />
             </Suspense>
+            <ThemeToggle side="top" align="end" />
             <form action={logout}>
               <button
                 type="submit"
@@ -64,7 +65,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               </button>
             </form>
           </div>
-          <ThemeToggle className="mx-2 self-start" />
         </div>
       </aside>
 

@@ -10,6 +10,7 @@ import { verifySessionAllowingPasswordChange } from "@/lib/dal";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { MAX_PASSWORD, passwordProblems } from "@/lib/password-rules";
 import { createSession, deleteSession } from "@/lib/session";
+import { SIGNUP_ENABLED } from "@/lib/features";
 
 export type AuthState =
   | { error?: string; fieldErrors?: Record<string, string[] | undefined> }
@@ -33,6 +34,9 @@ export async function signup(
   _state: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
+  if (!SIGNUP_ENABLED) {
+    return { error: "Sign-up is closed. Ask the admin to create an account for you." };
+  }
   const parsed = SignupSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors };

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError, FormError } from "@/components/form";
+import { SIGNUP_ENABLED } from "@/lib/features";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const isSignup = mode === "signup";
@@ -85,12 +86,18 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </Button>
       </form>
 
-      <p className="text-center text-sm text-muted-foreground">
-        {isSignup ? "Already have an account? " : "New here? "}
-        <Link href={isSignup ? "/login" : "/signup"} className="font-medium text-primary underline-offset-4 hover:underline">
-          {isSignup ? "Log in" : "Create an account"}
-        </Link>
-      </p>
+      {isSignup || SIGNUP_ENABLED ? (
+        <p className="text-center text-sm text-muted-foreground">
+          {isSignup ? "Already have an account? " : "New here? "}
+          <Link href={isSignup ? "/login" : "/signup"} className="font-medium text-primary underline-offset-4 hover:underline">
+            {isSignup ? "Log in" : "Create an account"}
+          </Link>
+        </p>
+      ) : (
+        <p className="rounded-lg bg-muted/60 px-4 py-3 text-center text-sm text-muted-foreground">
+          No account yet? Accounts are created by the admin. Ask them for your email and temporary password.
+        </p>
+      )}
     </div>
   );
 }
