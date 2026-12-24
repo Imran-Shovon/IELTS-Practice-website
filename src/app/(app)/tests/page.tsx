@@ -102,7 +102,7 @@ async function TestsPage({ searchParams }: PageProps<"/tests">) {
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <Card>
           <CardHeader>
             <CardTitle>Add a test result</CardTitle>
