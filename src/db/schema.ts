@@ -318,3 +318,20 @@ export const grammarAttempts = sqliteTable(
   },
   (t) => [index("grammar_attempts_user_lesson_idx").on(t.userId, t.lessonSlug)],
 );
+
+/** Bangla → English practice: the latest result for each sentence a user has tried. */
+export const translateProgress = sqliteTable(
+  "translate_progress",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: userId(),
+    /** Sentence id from src/lib/translate, e.g. "daily-life:1x2y3z". */
+    itemId: text("item_id").notNull(),
+    /** "right": translated correctly (or marked right). "missed": the answer was revealed. */
+    status: text("status", { enum: ["right", "missed"] }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp" })
+      .notNull()
+      .default(sql`(unixepoch())`),
+  },
+  (t) => [uniqueIndex("translate_progress_user_item_idx").on(t.userId, t.itemId)],
+);

@@ -14,6 +14,7 @@ import {
   SpellCheck,
   MessageSquareQuote,
   ShieldCheck,
+  Languages,
   type LucideIcon,
 } from "lucide-react";
 
@@ -73,6 +74,12 @@ export const NAV_GROUPS: { title?: string; items: NavItem[] }[] = [
         label: "Grammar",
         icon: SpellCheck,
         hint: "Tenses and basic English, with Bangla notes",
+      },
+      {
+        href: "/translate",
+        label: "Bangla to English",
+        icon: Languages,
+        hint: "Translate Bangla sentences and check them",
       },
       {
         href: "/vocabulary",
